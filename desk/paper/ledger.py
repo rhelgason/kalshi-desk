@@ -253,11 +253,17 @@ def is_postgres(url: str) -> bool:
 
 
 # How long the logs stay in the database, in days (Ledger.prune_logs; older rows are archived on the server first)
-RETENTION = {"runs": 3, "decisions": 7, "market_tape": 7, "equity_full": 14, "market_history": 30}
+RETENTION = {"runs": 3, "decisions": 7, "market_tape": 7, "orders": 30, "market_history": 30,
+             # 11-29 (owner): value snapshots every run for 3 days, then hourly to a month, daily to 6 months, weekly after
+             "equity_full": 3, "equity_hourly": 30, "equity_daily": 180}
 # 11-23 (database at 460 of 500 MB): shorter on the owner's books (runs 7 -> 3 days, decisions and tape 14 -> 7; the
 # weekly review reads 7 days of decisions, `desk log`/health read hours), and a friend's office keeps run journals
 # 2 days and no market tape at all (it never records one: the owner's books already record the same markets)
 OFFICE_RETENTION = {**RETENTION, "runs": 2, "market_tape": 0}
+# 11-29 (owner): Training keeps a rolling month (Ledger.roll_window folds older finished bets into each employee's
+# starting money, so every balance stays exact), snapshots every run for 2 days then one a day, and no market tape
+# (the real book records the same markets)
+TRAINING_RETENTION = {**RETENTION, "market_tape": 0, "equity_full": 2, "equity_hourly": 2, "window": 30}
 PRUNE_KEY = "_prune"
 
 class _Postgres:
@@ -500,15 +506,23 @@ class Ledger:
         if not force and last and datetime.fromisoformat(last) > now - timedelta(hours=every_hours):
             return False
         ago = lambda d: (now - timedelta(days=d)).isoformat()
-        keep = OFFICE_RETENTION if (self.schema or "").startswith("office_") else RETENTION
+        keep = self.retention()
         self.prune_runs(keep["runs"])
         self._write("DELETE FROM decisions WHERE ts < ?", (ago(keep["decisions"]),))
         self._write("DELETE FROM market_tape WHERE ts < ?", (ago(keep["market_tape"]),))
-        cut = ago(keep["equity_full"])
+        # Finished orders (cancelled, filled, refused); a resting one stays whatever its age
+        self._write("DELETE FROM orders WHERE ts < ? AND status <> 'resting'", (ago(keep["orders"]),))
+        if keep.get("window"):
+            self.roll_window(keep["window"])
+        cut, hourly, daily = ago(keep["equity_full"]), ago(keep["equity_hourly"]), ago(keep["equity_daily"])
+        week = ("to_char(date_trunc('week', ts::timestamptz), 'YYYY-MM-DD')" if self.is_postgres
+                else "date(ts, 'weekday 0')")
+        bucket = (f"CASE WHEN ts >= ? THEN substr(ts, 1, 13) WHEN ts >= ? THEN substr(ts, 1, 10) ELSE {week} END")
+        first = "" if keep.get("window") else " AND id NOT IN (SELECT MIN(id) FROM equity GROUP BY strategy, season)"
         self._write(
             "DELETE FROM equity WHERE ts < ?"
-            " AND id NOT IN (SELECT MAX(id) FROM equity WHERE ts < ? GROUP BY strategy, season, substr(ts, 1, 13))"
-            " AND id NOT IN (SELECT MIN(id) FROM equity GROUP BY strategy, season)", (cut, cut))
+            f" AND id NOT IN (SELECT MAX(id) FROM equity WHERE ts < ? GROUP BY strategy, season, {bucket})" + first,
+            (cut, cut, hourly, daily))
         try:
             self._write("DELETE FROM market_history WHERE close_ts < ?",
                         (int((now - timedelta(days=RETENTION["market_history"])).timestamp()),))
@@ -516,6 +530,57 @@ class Ledger:
             pass
         self.set_status(PRUNE_KEY, {"at": now.isoformat()})
         return True
+
+    def retention(self) -> dict:
+        if (self.schema or "").startswith("office_"):
+            return OFFICE_RETENTION
+        if self.is_postgres and not self.schema:  # Training (public); `fast` and local files keep the owner's rules
+            return TRAINING_RETENTION
+        return RETENTION
+
+    def roll_window(self, days: float) -> dict[str, float]:
+        """Training's rolling window (11-29): bets on markets that finished more than `days` ago go, with money moves
+        that old and their snapshots; each employee's starting money takes in exactly the cash those rows made (they
+        are replayed alone: a finished market's bets and payout leave nothing open), so every balance is unchanged.
+        Returns the cash folded in per employee."""
+        from desk.paper.account import PaperAccount
+
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        done = ("EXISTS (SELECT 1 FROM settlements s WHERE s.season = fills.season AND s.strategy = fills.strategy"
+                " AND s.ticker = fills.ticker AND s.ts < ?)")
+        rows = self._rows(
+            "SELECT ts, 'fill' AS kind, id, strategy, ticker, side, count, price, fee, NULL AS yes_value FROM fills"
+            f" WHERE season = ? AND {done}"
+            " UNION ALL SELECT ts, 'settle' AS kind, id, strategy, ticker, NULL, NULL, NULL, NULL, yes_value"
+            " FROM settlements WHERE season = ? AND ts < ?"
+            " UNION ALL SELECT ts, 'transfer' AS kind, id, strategy, NULL, NULL, NULL, amount, NULL, NULL"
+            " FROM transfers WHERE season = ? AND ts < ? ORDER BY ts, kind, id",
+            (self.season, cutoff, self.season, cutoff, self.season, cutoff))
+        accts: dict[str, PaperAccount] = {}
+        for r in rows:
+            a = accts.setdefault(r["strategy"], PaperAccount(r["strategy"], 0.0))
+            if r["kind"] == "fill":
+                a.apply_fill(r["ticker"], Side(r["side"]), r["count"], r["price"], r["fee"])
+            elif r["kind"] == "settle":
+                a.settle(r["ticker"], r["yes_value"])
+            else:
+                a.apply_transfer(r["price"])
+        if any(a.positions for a in accts.values()):  # can't happen; if it ever does, leave everything as it is
+            logger.warning("Training window: rows to fold left a position open; nothing trimmed")
+            return {}
+        folded = {k: round(a.cash, 6) for k, a in accts.items()}
+        ctx = self.db.conn.transaction() if self.is_postgres else __import__("contextlib").nullcontext()
+        with ctx:
+            for k, cash in folded.items():
+                self._write("UPDATE accounts SET starting_cash = starting_cash + ? WHERE strategy = ?", (cash, k))
+            self._write(f"DELETE FROM fills WHERE season = ? AND {done}", (self.season, cutoff))
+            self._write("DELETE FROM settlements WHERE season = ? AND ts < ?", (self.season, cutoff))
+            self._write("DELETE FROM transfers WHERE season = ? AND ts < ?", (self.season, cutoff))
+            self._write("DELETE FROM equity WHERE ts < ?", (cutoff,))
+        self._fills, self._settlements, self._equity = None, None, {}
+        if folded:
+            logger.info("Training window: folded %d rows older than %s into %d accounts", len(rows), cutoff[:10], len(folded))
+        return folded
 
     def recent_runs(self, since: str, limit: int = 2000) -> list[dict]:
         rows = self._rows("SELECT ts, season, seconds, warnings, summary FROM runs WHERE ts >= ? ORDER BY ts DESC LIMIT ?",

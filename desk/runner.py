@@ -828,7 +828,8 @@ class Desk:
         self.update_marks(snap)
         self.record_snapshot(snap)
         with j.phase("tape"):
-            if not (self.ledger.schema or "").startswith("office_"):  # 11-23: offices repeat the owner's tape
+            # 11-23: offices repeat the owner's tape; 11-29: so does Training (the real book records the same markets)
+            if not ((self.ledger.schema or "").startswith("office_") or (self.ledger.is_postgres and not self.ledger.schema)):
                 self._safely("record market tape", lambda: self.record_tape(snap))
         with j.phase("decide"):
             results = await self.run_strategies(snap)

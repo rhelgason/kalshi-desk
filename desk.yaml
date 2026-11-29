@@ -99,6 +99,7 @@ strategies:
     min_price: 0.92       # 11-03: research/fast_coco/hourly_check.py, every price band and 5-29 minutes left up
     max_price: 0.995
   longshot_buy:           # 🐦 Lucky the Pigeon - control group: buys long shots
+    enabled: false        # 11-29: benched (-41c per $1 since Nov 1, as a control group should); Dart Monkey Dan stays the luck yardstick
     max_days: 2
     stake: 2
   dart_monkey:            # 🐒 Dart Monkey Dan - control group: random bets; the benchmark to beat
