@@ -270,6 +270,15 @@ settings, never in the repo. Schemas: `public` = Training, `real` = real money, 
   ~0.64, BTC/NEAR/XRP/BNB ~0.74-0.77, ETH/ZEC/Hazel ~0.9-0.97. Model fills ~$5.1k -> ~$4.5k a day at $794; 6-month
   middle ~$57k -> ~$49k; self-check ~55th percentile. **Estimates other people see (the NUX tour) use the 25th
   percentile** ("careful guess", lib/forecast.ts sixMonths; newcomer rows carry p25); the owner's card keeps the middle.
+- **11-29: database diet** (283 -> 157 MB; deploy/trim_2026-11-29.py, no archive: it would have cost ~100 MB of the
+  maxed download allowance). Owner's rules: **Training keeps a rolling month** (Ledger.roll_window, run by prune_logs:
+  bets on markets finished > 30 days ago, older money moves and snapshots go, each employee's starting money takes in
+  exactly the cash those rows made, so balances don't move; tests/test_rolling_window.py), Training snapshots every run
+  for 2 days then daily, and no market tape (the real book records it). Real books and offices: snapshots every run for
+  3 days, hourly to 30, daily to 180, weekly after (RETENTION equity_*). Finished orders everywhere kept 30 days
+  (resting ones stay). 🐦 Lucky the Pigeon benched on Training. The first fold found Barnaby's Training records had
+  three bets with no payout (the bot's memory had moved on); the rebuild from records settled them next run.
+  Supabase: egress went over 5 GB for the Nov 11 - Dec 11 cycle (owner's fallback: Pro for this month, then free).
 - A weather day can sit unsettled for days on Kalshi's side (NY Nov 13, 2026: "closed", no result, Kalshi's deadline
   Nov 20, while every other city and day paid next morning ~7 am PT). Not a bug: settle_check asks Kalshi about every
   held ticker each run, listed or not, and books it the moment a result appears; Riding Now shows them as "settling".
