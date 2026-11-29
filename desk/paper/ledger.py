@@ -568,7 +568,7 @@ class Ledger:
         if any(a.positions for a in accts.values()):  # can't happen; if it ever does, leave everything as it is
             logger.warning("Training window: rows to fold left a position open; nothing trimmed")
             return {}
-        folded = {k: round(a.cash, 6) for k, a in accts.items()}
+        folded = {k: a.cash for k, a in accts.items()}  # unrounded: balances stay exact
         ctx = self.db.conn.transaction() if self.is_postgres else __import__("contextlib").nullcontext()
         with ctx:
             for k, cash in folded.items():

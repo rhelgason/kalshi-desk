@@ -24,7 +24,8 @@ for schema in schemas:
         before = snap()
         led.prune_logs(force=True)
         after = snap()
-        bad = [k for k in before if before[k] != after.get(k)]
+        # a cent of tolerance (float sums in a different order); positions must match exactly
+        bad = [k for k in before if k not in after or abs(before[k][0] - after[k][0]) > 0.01 or before[k][1] != after[k][1]]
         print("public balances unchanged:", not bad, bad[:5])
         if bad:
             sys.exit("STOP: Training balances moved")

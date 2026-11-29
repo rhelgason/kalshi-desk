@@ -50,7 +50,7 @@ def test_real_book_config_inherits_and_overrides():
     # Only Sadie trades real money, and she is Training's only pool member too (2026-10-26)
     for k in ("heavy_favorite", "late_maker", "runner_up_maker"):
         assert real.strategies[k]["enabled"] is False and pretend.strategies[k]["enabled"] is False
-    assert real.strategies["longshot_buy"]["enabled"] is False and pretend.strategies["longshot_buy"].get("enabled", True)
+    assert real.strategies["longshot_buy"]["enabled"] is False and pretend.strategies["longshot_buy"]["enabled"] is False  # 11-29: benched on Training too
     # Sadie retired 10-31 (her bets went to the coin specialists) but her settings still reach them
     assert real.strategies["heavy_maker"]["enabled"] is False and pretend.strategies["heavy_maker"]["enabled"] is False
     assert "max_seconds" in real.strategies["heavy_favorite"]  # Stella's settings still reach her twin
