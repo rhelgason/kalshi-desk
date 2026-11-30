@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { defaultBook, getRealBook } from "@/lib/book";
-import { getHistory, getTodayRows, getKillSwitch, getLive, getPolicy, getSeasonStart, getSettlementsSince } from "@/lib/db";
+import { getHistory, getTodayRows, getKillSwitch, getLive, getMoneyMoves, getPolicy, getSeasonStart, getSettlementsSince } from "@/lib/db";
 import { headline, only, poolKeys, settledSeries, type RangeKey } from "@/lib/portfolio";
 
 /**
@@ -78,10 +78,11 @@ export async function GET(req: NextRequest) {
   const now = Date.now();
   const start = now - hours * 3_600_000;
 
-  const [history, seasonStart, todayRows] = await Promise.all([
+  const [history, seasonStart, todayRows, moves] = await Promise.all([
     getHistory(book, policy.season, range),
     getSeasonStart(book, policy.season),
     getTodayRows(book, policy.season, tz),
+    getMoneyMoves(book, policy.season),
   ]);
 
   // The pool's value over the window (or since the season began if that's more recent),
@@ -93,7 +94,12 @@ export async function GET(req: NextRequest) {
   // which can be a few cents off it; the chart ends on it too
   const top = headline(live, book === "real", seasonStart ?? now - 86_400_000);
   const series = settledSeries(only(history, members), settled, from, Math.max(now, Date.parse(live.updated_at)), top.worth)
-    .map((p) => [p.t, Math.round(p.worth * 100) / 100] as [number, number]);
+    // 11-29: money put in (or taken out) later is added to the points before it, as if it had been there all along:
+    // the widget colours the line against what's in now, so a deposit turned everything before it red
+    .map((p) => {
+      const later = moves.reduce((s, m) => (m.t > p.t ? s + m.amount : s), 0);
+      return [p.t, Math.round((p.worth + later) * 100) / 100] as [number, number];
+    });
   const startValue = series[0][1];
   const endValue = series[series.length - 1][1];
 

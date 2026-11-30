@@ -39,28 +39,33 @@ export default async function SettingsPage() {
           </div>
         </div>
 
-        <div className="settings-rows">
+        {/* 11-29: a labelled section, not a bordered table inside the card */}
+        <section className="settings-section" aria-labelledby="keys-head">
+          <h3 id="keys-head" className="settings-label">{user ? "Passkeys" : "This device"}</h3>
           {user ? (
             <>
-              {keys.map((k, i) => (
-                <div key={i} className="settings-row">
-                  <span aria-hidden>🔑</span>
-                  <span className="grow">{k.device ?? "A device"}</span>
-                  <span className="muted small">Added {day(k.created_at)}</span>
-                </div>
-              ))}
-              <div className="settings-row settings-action"><AddPasskey label="Add a passkey on this device" /></div>
+              {keys.length > 0 && (
+                <ul className="key-list">
+                  {keys.map((k, i) => (
+                    <li key={i} className="key-item">
+                      <span className="key-icon" aria-hidden>🔑</span>
+                      <div className="key-text">
+                        <div className="key-name">{k.device ?? "A device"}</div>
+                        <div className="muted small">Added {day(k.created_at)}</div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="key-add"><AddPasskey label="Add a passkey on this device" /></div>
             </>
           ) : (
-            <div className="settings-row settings-block">
-              <div>
-                <div className="settings-row-title">🔑 Remember this device</div>
-                <div className="muted small">Save a passkey and this device never asks for the password again.</div>
-              </div>
+            <div className="key-add key-add-block">
+              <p className="muted small">Save a passkey and this device never asks for the password again.</p>
               <AddPasskey askName label="Save a passkey" />
             </div>
           )}
-        </div>
+        </section>
 
         <form action={signOut} className="account-out"><SubmitButton className="btn quiet-danger">Sign out</SubmitButton></form>
       </Card>

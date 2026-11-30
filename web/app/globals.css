@@ -805,18 +805,24 @@ html[data-navigating] body { cursor: progress; }
 .account-initial { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 18px;
   background: color-mix(in srgb, var(--series-1) 18%, var(--surface-2)); color: var(--text-primary); flex: none; }
 .account-name { font-size: 17px; font-weight: 650; }
-.settings-rows { border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
-.settings-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
-.settings-row + .settings-row { border-top: 1px solid var(--border); }
-.settings-row .grow { flex: 1; min-width: 0; }
-.settings-action > .stack-tight { margin-left: auto; }
-/* A row that needs room (remember this device): the words on top, then the name box and the button side by side */
-.settings-block { display: grid; gap: 12px; }
-.settings-row-title { font-weight: 600; margin-bottom: 2px; }
-.settings-block .stack-tight { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
-.settings-block .stack-tight .form { display: grid; gap: 4px; flex: 1 1 220px; max-width: 320px; font-size: 13px; color: var(--text-secondary); }
-.settings-block .stack-tight .form input { width: 100%; }
-.settings-block .stack-tight > div { flex-basis: 100%; }
+/* 11-29: settings is a comfortable column on laptops; passkeys are a labelled list, no table-in-a-card */
+.settings { width: 100%; max-width: 620px; margin-inline: auto; }
+.settings-section { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 4px; }
+.settings-label { margin: 0 0 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.key-list { list-style: none; margin: 0; padding: 0; }
+.key-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.key-item + .key-item { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.key-icon { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 15px;
+  background: color-mix(in srgb, var(--accent, var(--series-1)) 14%, transparent); }
+.key-text { min-width: 0; }
+.key-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key-add { margin-top: 10px; }
+.key-add .stack-tight { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.key-add .stack-tight > div { flex-basis: 100%; }
+.key-add .form { display: grid; gap: 4px; flex: 1 1 200px; font-size: 13px; color: var(--text-secondary); }
+.key-add .form input { width: 100%; }
+.key-add-block p { margin: 0 0 10px; }
+@media (max-width: 520px) { .key-add .btn { width: 100%; } }
 .account-out { margin-top: 16px; display: flex; justify-content: flex-end; }
 .btn.quiet-danger { background: none; border-color: var(--border); color: var(--down); box-shadow: none; }
 .btn.quiet-danger:hover { border-color: var(--down); }
