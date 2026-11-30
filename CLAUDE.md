@@ -279,6 +279,12 @@ settings, never in the repo. Schemas: `public` = Training, `real` = real money, 
   (resting ones stay). 🐦 Lucky the Pigeon benched on Training. The first fold found Barnaby's Training records had
   three bets with no payout (the bot's memory had moved on); the rebuild from records settled them next run.
   Supabase: egress went over 5 GB for the Nov 11 - Dec 11 cycle (owner's fallback: Pro for this month, then free).
+- **11-29: Hyper Hank stays on Training** (research/forecast/hank_check.py, 1,000 futures x 3 seeds, owner's office
+  from $1,252 before the $2,000 deposit): with Hank the 6-month middle is $99.4k vs $98.9k as now (+0.4%, inside the
+  ~5% run-to-run noise) but the bad case is worse ($23.1k vs $26.3k). His blended edge is only +0.9c per $1 (tape
+  +0.7c) and he'd share the closing-moment limit. Revisit if his edge grows. Same day: the owner deposited $2,000
+  (real pool $3,269, put in $2,300); cockpit growth is now chained per bet (lib/growth.ts) so deposits don't flatten
+  lines, and the widget lifts points before a deposit by it.
 - A weather day can sit unsettled for days on Kalshi's side (NY Nov 13, 2026: "closed", no result, Kalshi's deadline
   Nov 20, while every other city and day paid next morning ~7 am PT). Not a bug: settle_check asks Kalshi about every
   held ticker each run, listed or not, and books it the moment a result appears; Riding Now shows them as "settling".
