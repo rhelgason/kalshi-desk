@@ -9,6 +9,10 @@ export const RANGES = {
   season: { label: "Season", days: null },
 } as const;
 export type RangeKey = keyof typeof RANGES;
+/** 11-29: Training keeps a rolling month of bets, so it offers no longer ranges (a longer one opens on Month) */
+export const TRAINING_RANGES: RangeKey[] = ["day", "week", "month"];
+export const rangeFor = (range: RangeKey, book: string): RangeKey =>
+  book === "pretend" && !TRAINING_RANGES.includes(range) ? "month" : range;
 /** A range as words in a sentence or a heading ("This Week"). */
 export const RANGE_WORDS: Record<RangeKey, string> = { day: "Today", week: "This Week", month: "This Month", quarter: "Last 3 Months", season: "All Time" };
 

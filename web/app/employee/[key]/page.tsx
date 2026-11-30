@@ -18,7 +18,7 @@ import { HOW_THEY_BET } from "@/lib/voice";
 import { getAnalysis, getLive, getPolicy, getRecentFills, getRoster, getSeasonStart, getSettlementStats, getBetsSince, getDays, isOffice, withRoster } from "@/lib/db";
 import { betWindow, rateOf, totalsOf } from "@/lib/season";
 import { viewedBook, requireViewer } from "@/lib/book";
-import { parseRange, poolKeys, RANGES } from "@/lib/portfolio";
+import { parseRange, poolKeys, RANGES, rangeFor, TRAINING_RANGES } from "@/lib/portfolio";
 import RangeTabs from "@/components/RangeTabs";
 
 export const dynamic = "force-dynamic";
@@ -33,10 +33,11 @@ export default async function EmployeePage({ params, searchParams }: {
 }) {
   await requireViewer();
   const { key } = await params;
-  const range = parseRange((await searchParams).range, "week");
+  const viewing = await viewedBook();
+  const range = rangeFor(parseRange((await searchParams).range, "week"), viewing);
   let data;
   try {
-    const book = await viewedBook();
+    const book = viewing;
     const policy = await getPolicy(book);
     // Their own season's bets; the team's only from the last two weeks (for their caption) and as season totals.
     // Whole days, the same as the home page's, so the days gone by come from the cache (lib/db getBetsSince)
@@ -106,7 +107,7 @@ export default async function EmployeePage({ params, searchParams }: {
       {e.note && <div className="notice">{e.note}</div>}
 
       <Card title="Profit Over Time" className="employee-chart">
-        <div className="hero-chart-head"><RangeTabs value={range} path={`/employee/${key}`} /></div>
+        <div className="hero-chart-head"><RangeTabs value={range} path={`/employee/${key}`} keys={viewing === "pretend" ? TRAINING_RANGES : undefined} /></div>
         <PortfolioChart points={profitPoints} profitOnly="Profit" checked={data.live.updated_at} smooth />
       </Card>
 

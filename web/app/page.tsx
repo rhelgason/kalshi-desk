@@ -30,7 +30,7 @@ import type { DayRow, Totals } from "@/lib/season";
 import type { Employee, NewsItem, Policy } from "@/lib/types";
 import type { BonusPot } from "@/lib/db";
 import { Suspense } from "react";
-import { headline, only, parseRange, poolKeys, RANGES, RANGE_WORDS, settledSeries } from "@/lib/portfolio";
+import { headline, only, parseRange, poolKeys, RANGES, RANGE_WORDS, rangeFor, settledSeries, TRAINING_RANGES } from "@/lib/portfolio";
 
 export const dynamic = "force-dynamic";
 
@@ -47,9 +47,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const nux = (await currentUser())?.prefs?.nux;
   if (nux === "setup" || nux === "money") redirect("/welcome");
   const params = await searchParams;
-  const range = parseRange(params.range, "week");
-  const days = RANGES[range].days;
   const book = await viewedBook();
+  const range = rangeFor(parseRange(params.range, "week"), book);
+  const days = RANGES[range].days;
   let data;
   try {
     const realBook = await getRealBook();
@@ -145,7 +145,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         label={name}
         badge={book === "pretend" ? <span className="badge" title={label.title}>Pretend money</span> : null}
         worth={worth} putIn={putIn} stats={stats}
-        tabs={<RangeTabs value={range} path="/" />}
+        tabs={<RangeTabs value={range} path="/" keys={book === "pretend" ? TRAINING_RANGES : undefined} />}
         chart={<HeroChart points={points} marks={marks} checked={books?.at ?? live.updated_at} members={whatIf}
                           bets={forReplay(finished, points, tz) as WhatIfBet[]}
                           putIn={putIn} betPct={policy.pool.bet_pct} period={RANGE_WORDS[range]} />}

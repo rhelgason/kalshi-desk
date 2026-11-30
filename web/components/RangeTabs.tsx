@@ -11,7 +11,9 @@ const SHORT: Record<RangeKey, string> = { day: "Day", week: "Week", month: "Mont
  * Day / Week / Month / 3 months / All (since the fresh start). Links, so the choice survives refreshes and can be shared.
  * The tapped tab lights up straight away and the chart dims while the new range loads.
  */
-export default function RangeTabs({ value, path, params = {} }: { value: RangeKey; path: string; params?: Record<string, string> }) {
+export default function RangeTabs({ value, path, params = {}, keys }: {
+  value: RangeKey; path: string; params?: Record<string, string>; keys?: RangeKey[];
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [picked, setPicked] = useState(value);
@@ -23,7 +25,7 @@ export default function RangeTabs({ value, path, params = {} }: { value: RangeKe
   }, [pending]);
   return (
     <nav className="seg" aria-label="Time range" data-pending={pending || undefined}>
-      {(Object.keys(SHORT) as RangeKey[]).map((k) => {
+      {(keys ?? (Object.keys(SHORT) as RangeKey[])).map((k) => {
         const href = `${path}?${new URLSearchParams({ ...params, range: k })}`;
         return (
           <Link key={k} href={href} aria-current={k === picked ? "true" : undefined} scroll={false} replace
