@@ -9,7 +9,7 @@ import SubmitButton from "./SubmitButton";
 export type OfficeRow = {
   key: string; name: string; color: string; paused: boolean; since: number;
   /** week: profit over the chart's range */
-  putIn: number; worth: number; week: number; bets: number; won: number; perDollar: number | null;
+  putIn: number; worth: number; growth: number; week: number; bets: number; won: number; perDollar: number | null;
   /** the manager's "Open" button: a bound server action */
   visit?: () => Promise<void>;
 };
@@ -18,7 +18,8 @@ type Col = { key: string; label: string; value: (r: OfficeRow) => number; show: 
 
 /** Green or red by the number as shown, rounded to `step` (−0.1¢ is red; what shows as 0 stays plain). */
 const tone = (v: number, step = 0.01) => { const r = Math.round(v / step); return r > 0 ? "up" : r < 0 ? "down" : ""; };
-const ret = (r: OfficeRow) => (r.worth - r.putIn) / (r.putIn || 1);
+// 11-29: the chart's growth (deposits don't count as growth), so the two agree
+const ret = (r: OfficeRow) => r.growth;
 
 /**
  * Every office in one table under the cockpit chart (11-16): its colour is the chart's legend, any column sorts

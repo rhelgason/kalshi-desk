@@ -43,7 +43,7 @@ export default async function EmployeePage({ params, searchParams }: {
     const tz = policy.pool.timezone || "America/Vancouver";
     const { since: twoWeeks, today } = betWindow(tz);
     const [live, seasonStart, fills, analysis, roster, admin, stats, bets, recentAll, dayRows] = await Promise.all([
-      getLive(book), getSeasonStart(book, policy.season), getRecentFills(book, policy.season, 100, key), getAnalysis(book),
+      getLive(book), getSeasonStart(book, policy.season), getRecentFills(book, policy.season, 40, key), getAnalysis(book),
       getRoster(book), isAdmin(), getSettlementStats(book, policy.season, key), getBetsSince(book, policy.season, null, today, key),
       getBetsSince(book, policy.season, twoWeeks, today), getDays(book, policy.season, tz),
     ]);

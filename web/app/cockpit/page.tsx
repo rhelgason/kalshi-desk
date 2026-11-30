@@ -2,9 +2,10 @@ import AutoRefresh from "@/components/AutoRefresh";
 import Card from "@/components/ui/Card";
 import StatRow, { toneOf } from "@/components/ui/StatRow";
 import ReturnsChart, { type ReturnLine } from "@/components/ReturnsChart";
+import { seasonGrowth } from "@/lib/growth";
 import { isAdmin } from "@/lib/admin";
 import { requireViewer } from "@/lib/book";
-import { getAnalysis, getBets, getForecast, getKillSwitch, getLive, getPolicy, getRoster, getSeasonStart, home, withRoster, type Book } from "@/lib/db";
+import { getAnalysis, getBets, getForecast, getKillSwitch, getLive, getMoneyMoves, getPolicy, getRoster, getSeasonStart, home, withRoster, type Book } from "@/lib/db";
 import NeedsAttention from "@/components/NeedsAttention";
 import InviteCard from "@/components/InviteCard";
 import ForecastCard from "@/components/ForecastCard";
@@ -26,7 +27,7 @@ import { sixMonths } from "@/lib/forecast";
 export const dynamic = "force-dynamic";
 
 type Office = {
-  book: Book; name: string; since: number; worth: number; putIn: number; bets: Bet[]; paused: boolean;
+  book: Book; name: string; since: number; worth: number; putIn: number; bets: Bet[]; paused: boolean; moves: [number, number][];
   updated: string;
 };
 
@@ -44,8 +45,8 @@ async function loadOffices(): Promise<Office[]> {
   const out = await Promise.all(books.map(async ({ book, name }) => {
     try {
       const policy = await getPolicy(book);
-      const [live, start, bets, kill] = await Promise.all([getLive(book), getSeasonStart(book, policy.season), getBets(book, policy.season),
-        getKillSwitch(book)]);
+      const [live, start, bets, kill, moves] = await Promise.all([getLive(book), getSeasonStart(book, policy.season), getBets(book, policy.season),
+        getKillSwitch(book), getMoneyMoves(book, policy.season)]);
       if (!live) return null;
       const since = start ?? Date.now();
       const top = headline(live, true, since);
@@ -53,7 +54,7 @@ async function loadOffices(): Promise<Office[]> {
       return {
         book, name, since, worth: top.worth, putIn: top.putIn,
         bets: bets.filter((b) => members.has(b.strategy)).sort((a, b) => a.t - b.t),
-        paused: !!kill.halted, updated: live.updated_at,
+        paused: !!kill.halted, updated: live.updated_at, moves: moves.map((m) => [m.t, m.amount] as [number, number]),
       } satisfies Office;
     } catch {
       return null;
@@ -67,7 +68,7 @@ const won = (bs: Bet[]) => bs.filter((b) => b.pnl > 0).length;
 /** An office's running profit after each finished bet, for the chart. */
 function returnLine(o: Office, color: string): ReturnLine {
   let sum = 0;
-  return { key: o.book, label: o.name, color, putIn: o.putIn, since: o.since, pnl: o.bets.map((b) => [b.t, (sum += b.pnl)]) };
+  return { key: o.book, label: o.name, color, putIn: o.putIn, since: o.since, pnl: o.bets.map((b) => [b.t, (sum += b.pnl)]), moves: o.moves };
 }
 
 /**
@@ -104,6 +105,7 @@ export default async function CockpitPage({ searchParams }: { searchParams: Prom
   const lines = offices.map((o, i) => returnLine(o, COLORS[i % COLORS.length]));
   const rows: OfficeRow[] = offices.map((o, i) => ({
     key: o.book, name: o.name, color: COLORS[i % COLORS.length], paused: o.paused, since: o.since, putIn: o.putIn, worth: o.worth,
+    growth: seasonGrowth(lines[i]),
     week: o.bets.filter((b) => b.t >= Math.max(from, o.since)).reduce((s, b) => s + b.pnl, 0), bets: o.bets.length, won: won(o.bets),
     perDollar: perDollar(o.bets),
     visit: admin ? viewOffice.bind(null, o.book === "real" ? null : o.book) : undefined,

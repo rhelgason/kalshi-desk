@@ -18,7 +18,7 @@ async function warm(book: Book) {
   const tz = policy.pool.timezone || "America/Vancouver";
   const { since, today } = betWindow(tz);
   await Promise.all([
-    getLive(book), getRecentFills(book, policy.season, 100), getRoster(book), getMoneyIn(book, policy.season),
+    getLive(book), getRecentFills(book, policy.season, 40), getRoster(book), getMoneyIn(book, policy.season),
     getDays(book, policy.season, tz), getBetsSince(book, policy.season, since, today), getMoneyMoves(book, policy.season),
   ]);
   // The team and the news come just after the top card on the page; same here

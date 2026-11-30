@@ -4,9 +4,11 @@ import { useId, useState } from "react";
 import { pct } from "@/lib/format";
 import { fmtWhen, updatedAgo } from "./PortfolioChart";
 import { niceTicks, smoothPath, useWidth } from "./useWidth";
+import { factorAt, growth, putInAt } from "@/lib/growth";
 
-/** One office for the chart: its colour, money put in, start, and running profit after each finished bet. */
-export type ReturnLine = { key: string; label: string; color: string; putIn: number; since: number; pnl: [t: number, sum: number][] };
+export type { ReturnLine } from "@/lib/growth";
+import type { ReturnLine } from "@/lib/growth";
+
 
 /** Profit so far at time t (the last finished bet at or before it). */
 const sumAt = (l: ReturnLine, t: number) => {
@@ -48,13 +50,14 @@ export default function ReturnsChart({ lines, from, now, checked, height = 260 }
   const pad = { l: 8, r: narrow ? 110 : 120, t: 12, b: 24 };
   const w = Math.max(100, width - pad.l - pad.r), h = height - pad.t - pad.b;
 
-  // Each office: when its line starts, and its return at any moment (profit since the start over its worth then)
+  // Each office: when its line starts, and its growth since then (chained per bet, so deposits don't count as growth)
   let made = 0, worth = 0;
   const offices = lines.map((l) => {
-    const start = Math.max(from, l.since), s0 = sumAt(l, start), base = (l.putIn + s0) || 1;
+    const start = Math.max(from, l.since), s0 = sumAt(l, start), g = growth(l), f0 = factorAt(g, start);
     made += (l.pnl[l.pnl.length - 1]?.[1] ?? 0) - s0;
-    worth += base;
-    return { l, start, ret: (t: number) => (t < start ? null : (sumAt(l, t) - s0) / base) };
+    // all offices together: profit in the range over the money at work in it (worth at the start plus money added)
+    worth += (putInAt(l, start) + s0) + (putInAt(l, now) - putInAt(l, start));
+    return { l, start, ret: (t: number) => (t < start ? null : factorAt(g, t) / f0 - 1) };
   });
   const together = worth ? made / worth : 0;
   const x0 = Math.min(...offices.map((o) => o.start)), x1 = now;

@@ -60,7 +60,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
     // is ~40,000 bets and took ~15 s). Whole days, so the past days' bets stay cached; only today's are fetched anew.
     const { firstDay, since, today } = betWindow(tz, range === "month" ? 31 : 14);
     const [live, fills, roster, money, admin, rows, bets, kill, marks, office, user] = await Promise.all([
-      getLive(book), getRecentFills(book, policy.season, 100), getRoster(book), getMoneyIn(book, policy.season), isAdmin(),
+      getLive(book), getRecentFills(book, policy.season, 40), getRoster(book), getMoneyIn(book, policy.season), isAdmin(),
       getDays(book, policy.season, tz),
       getBetsSince(book, policy.season, since, today),
       // A friend's office has its own pause; the owner's real book's pause shows on both of the owner's views
