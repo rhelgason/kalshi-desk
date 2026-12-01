@@ -285,6 +285,10 @@ settings, never in the repo. Schemas: `public` = Training, `real` = real money, 
   +0.7c) and he'd share the closing-moment limit. Revisit if his edge grows. Same day: the owner deposited $2,000
   (real pool $3,269, put in $2,300); cockpit growth is now chained per bet (lib/growth.ts) so deposits don't flatten
   lines, and the widget lifts points before a deposit by it.
+- **TODO (owner, 12-01, "very soon"): move the background jobs off GitHub Actions onto the server** as a systemd timer
+  every 6 h (like kalshi-forecast). GitHub drops scheduled runs on the free plan: `desk jobs` (cron every 6 h) ran ~2x a
+  day from 11-20 and skipped 15 h on 11-30/12-01, which raises the cockpit's "background jobs last ran" alert
+  (components/SystemAlert.tsx, 14 h). Fix by hand meanwhile: `gh workflow run jobs.yml`. Same database reads either way.
 - A weather day can sit unsettled for days on Kalshi's side (NY Nov 13, 2026: "closed", no result, Kalshi's deadline
   Nov 20, while every other city and day paid next morning ~7 am PT). Not a bug: settle_check asks Kalshi about every
   held ticker each run, listed or not, and books it the moment a result appears; Riding Now shows them as "settling".
