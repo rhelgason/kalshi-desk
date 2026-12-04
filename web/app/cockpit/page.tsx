@@ -31,8 +31,11 @@ type Office = {
   updated: string;
 };
 
-// One colour per office, the same on the chart and in the table
+// One colour per office, the same on the chart and in the table. Past the first five (12-03: seven offices and
+// counting) each new office gets the next hue a golden angle on, so no two ever share a colour; the chart
+// highlights rather than relying on colour alone (components/ReturnsChart.tsx FOCUS_ALL).
 const COLORS = ["var(--series-1)", "var(--series-2)", "#8b5cf6", "#14b8a6", "#ec4899"];
+const colorOf = (i: number) => COLORS[i] ?? `hsl(${Math.round((50 + (i - COLORS.length) * 137.508) % 360)} 70% 58%)`;
 
 /** Every office that's trading: the owner's real book, then each friend's. */
 async function loadOffices(): Promise<Office[]> {
@@ -102,9 +105,9 @@ export default async function CockpitPage({ searchParams }: { searchParams: Prom
   const now = Date.now();
   const rangeDays = RANGES[range].days;
   const from = rangeDays == null ? 0 : now - rangeDays * 86_400_000;
-  const lines = offices.map((o, i) => returnLine(o, COLORS[i % COLORS.length]));
+  const lines = offices.map((o, i) => returnLine(o, colorOf(i)));
   const rows: OfficeRow[] = offices.map((o, i) => ({
-    key: o.book, name: o.name, color: COLORS[i % COLORS.length], paused: o.paused, since: o.since, putIn: o.putIn, worth: o.worth,
+    key: o.book, name: o.name, color: colorOf(i), paused: o.paused, since: o.since, putIn: o.putIn, worth: o.worth,
     growth: seasonGrowth(lines[i]),
     week: o.bets.filter((b) => b.t >= Math.max(from, o.since)).reduce((s, b) => s + b.pnl, 0), bets: o.bets.length, won: won(o.bets),
     perDollar: perDollar(o.bets),
@@ -161,7 +164,7 @@ export default async function CockpitPage({ searchParams }: { searchParams: Prom
       {admin && <SystemAlert />}
       <Card title="Cockpit" className="cockpit-main">
         <div className="hero-chart-head"><RangeTabs value={range} path="/cockpit" /></div>
-        <ReturnsChart lines={lines} from={from} now={now} checked={offices[0]?.updated} />
+        <ReturnsChart lines={lines} from={from} now={now} checked={offices[0]?.updated} mine={mineBook} />
         <OfficeTable rows={rows} money={admin} now={now} period={RANGE_WORDS[range]} />
       </Card>
       {admin && forecast?.fan?.length ? <ForecastCard f={forecast} /> : null}

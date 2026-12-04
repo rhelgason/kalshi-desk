@@ -37,12 +37,20 @@ const short = (name: string) => name.split(" ")[0];
  * 11-22 restyle (owner's pick of the candidates): every line is sampled on one grid across the range and drawn as a
  * smooth curve through those samples, so the hover dot (snapped to a sample) sits exactly on its line; a glow under
  * each line, a soft fill down to 0%, and a tag at each line's end, spaced so tags never overlap.
+ *
+ * 12-03 (7 offices, colours repeating, more friends coming): past FOCUS_ALL lines the chart highlights instead of
+ * colouring everyone equally. The viewer's own office (`mine`) and any names tapped in the chips above stay full
+ * colour with a fill, glow and end tag; the rest are thin faded lines with a small end dot. Colours alone stop being
+ * distinguishable around 8, and end tags (21 px each) run out of height around 11.
  */
-export default function ReturnsChart({ lines, from, now, checked, height = 260 }: {
-  lines: ReturnLine[]; from: number; now: number; checked?: string | null; height?: number;
+const FOCUS_ALL = 4;
+
+export default function ReturnsChart({ lines, from, now, checked, mine, height = 260 }: {
+  lines: ReturnLine[]; from: number; now: number; checked?: string | null; mine?: string | null; height?: number;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>(600);
   const [hover, setHover] = useState<number | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
   const clip = useId().replace(/:/g, "");
   if (!lines.length) return <div className="empty">No offices trading yet.</div>;
 
@@ -64,7 +72,12 @@ export default function ReturnsChart({ lines, from, now, checked, height = 260 }
   // One shared grid, ~5 px apart: lines are drawn through these samples and the hover snaps to them
   const n = Math.max(40, Math.min(220, Math.round(w / 5)));
   const times = [...Array(n + 1)].map((_, i) => x0 + ((x1 - x0) * i) / n);
-  const grid = offices.map((o) => ({ ...o, ys: times.map((t) => o.ret(t)) }));
+  const focusMode = lines.length > FOCUS_ALL;
+  const lit = (key: string) => !focusMode || key === mine || picked.includes(key);
+  const toggle = (key: string) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
+  // Faded lines first, so highlighted ones draw on top
+  const grid = offices.map((o) => ({ ...o, ys: times.map((t) => o.ret(t)), on: lit(o.l.key) }))
+    .sort((a, b) => Number(a.on) - Number(b.on));
 
   const vs = grid.flatMap((g) => g.ys.filter((y): y is number => y != null));
   let lo = Math.min(0, ...vs), hi = Math.max(0, ...vs);
@@ -84,10 +97,10 @@ export default function ReturnsChart({ lines, from, now, checked, height = 260 }
     setHover(x0 + f * (x1 - x0));
   };
 
-  const ends = grid.filter((g) => g.ys[n] != null).map((g) => ({ key: g.l.key, y: Y(g.ys[n] as number) }));
+  const ends = grid.filter((g) => g.on && g.ys[n] != null).map((g) => ({ key: g.l.key, y: Y(g.ys[n] as number) }));
   const tagY = spread(ends, 21, pad.t + 9, pad.t + h - 9);
-  const reading = grid.map((g) => ({ l: g.l, v: g.ys[idx] })).filter((r) => r.v != null)
-    .sort((a, b) => (b.v as number) - (a.v as number));
+  const reading = grid.map((g) => ({ l: g.l, v: g.ys[idx], on: g.on })).filter((r) => r.v != null)
+    .sort((a, b) => Number(b.on) - Number(a.on) || (b.v as number) - (a.v as number));
 
   return (
     <div className="chart returns-chart" ref={ref}>
@@ -95,14 +108,25 @@ export default function ReturnsChart({ lines, from, now, checked, height = 260 }
         <span className="muted">{hover == null ? "Now" : fmtWhen(times[idx], spanDays)}</span>
         {hover == null
           ? <span><strong className={together >= 0 ? "up" : "down"}>{pct(together, true, 1)}</strong> <span className="muted">all offices together</span></span>
-          : reading.map(({ l, v }) => (
-            <span key={l.key} className="readout-item">
+          : reading.map(({ l, v, on }) => (
+            <span key={l.key} className={on ? "readout-item" : "readout-item faded"}>
               <span className="swatch" style={{ background: l.color }} /> {short(l.label)}{" "}
               <strong className={(v as number) >= 0 ? "up" : "down"}>{pct(v as number, true, 1)}</strong>
             </span>
           ))}
         {checked && <span className="readout-checked" suppressHydrationWarning>Updated {updatedAgo(checked)}</span>}
       </div>
+      {focusMode && (
+        <div className="line-chips" role="group" aria-label="Highlight offices on the chart">
+          {lines.map((l) => (
+            <button key={l.key} type="button" className="line-chip" aria-pressed={lit(l.key)} disabled={l.key === mine}
+                    style={{ "--line": l.color } as React.CSSProperties} onClick={() => toggle(l.key)}>
+              <span className="swatch" style={{ background: l.color }} /> {short(l.label)}
+            </button>
+          ))}
+          {picked.length > 0 && <button type="button" className="line-chip line-chip-clear" onClick={() => setPicked([])}>Clear</button>}
+        </div>
+      )}
       <svg width="100%" height={height} role="img" aria-label="Each office's return over the range"
            style={{ touchAction: "pan-y", display: "block", overflow: "visible" }}
            onPointerMove={(e) => { if (e.pointerType === "mouse" || e.buttons) pick(e.clientX, e.currentTarget.getBoundingClientRect()); }}
@@ -112,7 +136,7 @@ export default function ReturnsChart({ lines, from, now, checked, height = 260 }
            onPointerLeave={(e) => { if (e.pointerType === "mouse") setHover(null); }}>
         <defs>
           <clipPath id={`${clip}-plot`}><rect x={pad.l} y={pad.t - 6} width={w} height={h + 12} /></clipPath>
-          {grid.map(({ l }) => (
+          {grid.filter((g) => g.on).map(({ l }) => (
             <linearGradient key={l.key} id={`${clip}-${l.key}`} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor={l.color} stopOpacity={0.16} />
               <stop offset="100%" stopColor={l.color} stopOpacity={0} />
@@ -134,11 +158,17 @@ export default function ReturnsChart({ lines, from, now, checked, height = 260 }
           </text>
         ))}
         <g clipPath={`url(#${clip}-plot)`}>
-          {grid.map(({ l, ys }) => {
+          {grid.map(({ l, ys, on }) => {
             const pts = xy(ys);
             if (pts.length < 2) return null;
             const curve = smoothPath(pts);
             const last = pts[pts.length - 1], first = pts[0];
+            if (!on) return (
+              <g key={l.key}>
+                <path d={curve} fill="none" stroke={l.color} strokeOpacity={0.38} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+                <circle cx={last[0]} cy={last[1]} r={2.5} fill={l.color} fillOpacity={0.6} />
+              </g>
+            );
             return (
               <g key={l.key}>
                 <path d={`${curve}L${last[0].toFixed(1)},${Y(0).toFixed(1)}L${first[0].toFixed(1)},${Y(0).toFixed(1)}Z`} fill={`url(#${clip}-${l.key})`} />
@@ -149,8 +179,9 @@ export default function ReturnsChart({ lines, from, now, checked, height = 260 }
           })}
         </g>
         {hover != null && <line x1={X(times[idx])} x2={X(times[idx])} y1={pad.t} y2={pad.t + h} stroke="var(--axis)" strokeDasharray="3 3" />}
-        {grid.map(({ l, ys }) => ys[idx] == null ? null : (
-          <circle key={l.key} cx={X(times[idx])} cy={Y(ys[idx] as number)} r={4.5} fill={l.color} stroke="var(--surface-1)" strokeWidth={2} />
+        {grid.map(({ l, ys, on }) => ys[idx] == null || (!on && hover == null) ? null : (
+          <circle key={l.key} cx={X(times[idx])} cy={Y(ys[idx] as number)} r={on ? 4.5 : 3} fill={l.color}
+                  fillOpacity={on ? 1 : 0.6} stroke="var(--surface-1)" strokeWidth={on ? 2 : 1} />
         ))}
         {grid.map(({ l, ys }) => ys[n] == null || tagY[l.key] == null ? null : (
           <g key={l.key} className="end-tag">

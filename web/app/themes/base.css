@@ -326,3 +326,18 @@ html .fc-tip { position: absolute; top: 0; transform: translateX(-50%); pointer-
   box-shadow: 0 4px 14px var(--shadow); font-size: 12px; color: var(--text-secondary); line-height: 1.45; }
 html .fc-tip-day { color: var(--text-muted); font-size: 11px; }
 html .fc-tip-main { color: var(--text-primary); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Cockpit chart, 12-03: name chips that light up offices once there are too many lines to colour them all equally
+   (components/ReturnsChart.tsx). A lit chip takes its line's colour; the viewer's own office is always lit. */
+html .line-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+html .line-chip { font: inherit; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px;
+  border-radius: var(--r-pill); border: 1px solid var(--border); background: transparent; color: var(--text-muted);
+  cursor: pointer; white-space: nowrap; min-height: 28px; }
+html .line-chip .swatch { opacity: 0.45; }
+html .line-chip[aria-pressed="true"] { color: var(--text-primary); border-color: var(--line);
+  background: color-mix(in srgb, var(--line) 16%, var(--surface-1)); }
+html .line-chip[aria-pressed="true"] .swatch { opacity: 1; }
+html .line-chip:disabled { cursor: default; }
+html .line-chip-clear { border-style: dashed; }
+html .readout-item.faded { color: var(--text-muted); }
+html .readout-item.faded strong { font-weight: 500; }
