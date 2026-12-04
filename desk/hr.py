@@ -287,10 +287,13 @@ class PeriodStats:
     capital: float
     worst_drawdown: float
     wagered: float = 0.0  # dollars bet on the markets that settled in the period
+    family_roi: Optional[float] = None  # profit per $1 across every office (family_roi), when the review pools them
 
     @property
     def roi(self) -> float:
-        """Profit per dollar bet (bet sizes follow the pool, so this is the fair yardstick)."""
+        """Profit per dollar bet (bet sizes follow the pool, so this is the fair yardstick). The family's, when pooled."""
+        if self.family_roi is not None:
+            return self.family_roi
         return self.pnl / self.wagered if self.wagered else 0.0
 
     @property
@@ -337,6 +340,20 @@ def period_stats(ledger: Ledger, accounts: dict[str, PaperAccount], since: datet
     return out
 
 
+def family_roi(stats: dict[str, PeriodStats], others: list[dict[str, PeriodStats]]) -> None:
+    """
+    One review for every office (2026-12-03, owner): the period's profit per $1 pooled across the owner's book and
+    every friend's office (dollar-weighted: total profit over total bet), set on `stats` in place. Only the rate is
+    pooled. Settled counts, dollars lost and the season's skill-or-luck confidence stay the owner's own: the offices
+    bet the same markets at the same moments (family bids), so adding up their counts would count one bet many times.
+    """
+    for k, st in stats.items():
+        pnl = st.pnl + sum(o[k].pnl for o in others if k in o)
+        wagered = st.wagered + sum(o[k].wagered for o in others if k in o)
+        if wagered > 0:
+            st.family_roi = pnl / wagered
+
+
 def review_due(policy: dict, now: Optional[datetime] = None) -> bool:
     last = policy.get("last_review")
     if not last:
@@ -346,7 +363,8 @@ def review_due(policy: dict, now: Optional[datetime] = None) -> bool:
 
 def run_review(ledger: Ledger, roster: dict[str, EmployeeRecord], accounts: dict[str, PaperAccount],
                policy: dict, now: Optional[datetime] = None,
-               evidence: Optional[dict[str, dict]] = None, pool: Optional[float] = None) -> list[dict]:
+               evidence: Optional[dict[str, dict]] = None, pool: Optional[float] = None,
+               family: Optional[list[Ledger]] = None) -> list[dict]:
     """
     Apply the review rules. Mutates roster, accounts (bonuses) and policy; returns the actions taken.
 
@@ -359,6 +377,8 @@ def run_review(ledger: Ledger, roster: dict[str, EmployeeRecord], accounts: dict
     since = datetime.fromisoformat(policy["last_review"]) if policy.get("last_review") else now - timedelta(
         days=float(policy["review_days"]))
     stats = period_stats(ledger, accounts, since)
+    if family:  # the friends' offices: their profit per $1 joins the owner's (family_roi)
+        family_roi(stats, [period_stats(f, accounts, since) for f in family])
     if pool is None:  # the office pool's capital: everyone but the control group
         pool = sum(a.capital for k, a in accounts.items() if not (roster.get(k) and roster[k].control))
     actions: list[dict] = []
@@ -372,7 +392,7 @@ def run_review(ledger: Ledger, roster: dict[str, EmployeeRecord], accounts: dict
 
     # Award
     award = award_name(float(policy["review_days"]))
-    candidates = sorted((k for k in eligible if stats[k].pnl > 0), key=lambda k: stats[k].award_score, reverse=True)
+    candidates = sorted((k for k in eligible if stats[k].roi > 0), key=lambda k: stats[k].award_score, reverse=True)
     if candidates:
         winner = candidates[0]
         bonus = min(float(policy["award_bonus"]), float(policy["reserve"]))
@@ -434,7 +454,7 @@ def run_review(ledger: Ledger, roster: dict[str, EmployeeRecord], accounts: dict
     act(None, "review", standings=[
         {"key": k, "pnl": round(stats[k].pnl, 2), "roi": round(stats[k].roi, 4), "settled": stats[k].settled}
         for k in sorted(working, key=lambda k: stats[k].award_score, reverse=True)
-    ], period_start=since.isoformat())
+    ], period_start=since.isoformat(), offices=1 + len(family or []))
 
     for rec in roster.values():
         ledger.upsert_employee(rec.to_row())

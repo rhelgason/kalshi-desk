@@ -5,8 +5,10 @@ Each office stands alone: its own Kalshi key and money, its own schema (office_<
 Employee of the Week), its own pause button. What it shares with the owner is the playbook, copied from the
 real book every few minutes: who is on staff (hires and firings), their settings, bet size and the review rules.
 Friends never hire or fire. An office starts with the owner's levels (2026-11-15: same staff, same markets, so no
-reason to make them earn it again), and an employee new to an office joins at the owner's level for them; from
-then on levels and strikes come from each office's own weekly reviews.
+reason to make them earn it again). Since 2026-12-03 there is one review for every office: the owner's weekly
+review pools every office's profit per $1 (hr.family_roi), and each office follows it (Desk.follow_review) with the
+same levels, strikes, benches, review time and Employee of the Week; the playbook copy keeps them matched between
+reviews. Each office's money, pool, bonus pot and pause button stay its own.
 
 All offices run on the always-on server (`python -m desk offices`, deploy/offices.service), one after another
 in one process, every 2 minutes, half a minute after the owner's run. Each office stays in memory between runs,
@@ -108,6 +110,8 @@ def sync_playbook(real: Ledger, office: Ledger, strategies: dict) -> bool:
     changed = new != mine
     if changed:
         hr.save_policy(office, new)
+    # Has this office already followed the owner's latest review? (Then a level change is news of its own.)
+    synced_review = bool(theirs.get("last_review")) and theirs.get("last_review") == mine.get("last_review")
     # The owner's staff on real money (load_roster adds a row, and a "hired" note, for anyone new to the office)
     hired = set(new.get("hired") or [])
     owner = {r["key"]: r for r in real.employee_rows()
@@ -126,6 +130,16 @@ def sync_playbook(real: Ledger, office: Ledger, strategies: dict) -> bool:
         elif o.status != "fired" and rec.status == "fired":  # friends can't fire: only the owner's firing undone
             rec.status, rec.strikes = "active", 0
             office.record_event("hr", {"action": "rehired", "why": "back on the owner's staff"}, strategy=k)
+        if o.status != "fired" and rec.status != "fired":
+            # One review for every office (2026-12-03): levels, strikes, benches and awards are the owner's too
+            if rec.level != o.level and k not in joining and synced_review:
+                # A change between reviews (the manager's hand, or lining up): news. One from a review that this
+                # office hasn't followed yet arrives as that review's own news (Desk.follow_review)
+                office.record_event("hr", {"action": "re-leveled", "from": hr.level_title(rec.level),
+                                           "to": hr.level_title(o.level), "why": "same levels in every office"},
+                                    strategy=k)
+            rec.level, rec.strikes, rec.awards = o.level, o.strikes, o.awards
+            rec.status, rec.suspended_until = o.status, o.suspended_until
         if rec.to_row() != before:
             office.upsert_employee(rec.to_row())
             changed = True
@@ -244,7 +258,7 @@ class Offices:
                 if o.state.get("season", season) != season:
                     o.state = {}
                 o.desk = restore_desk(o.cfg, o.ledger, o.client, self.feed, o.state)
-            o.desk.lag, o.desk.family = lag, family
+            o.desk.lag, o.desk.family, o.desk.leader = lag, family, self.real  # the owner's review, not its own
             started = time.time()
             await o.desk.tick()
             o.state = saved_state(o.desk, self.feed, o.state)

@@ -285,6 +285,16 @@ settings, never in the repo. Schemas: `public` = Training, `real` = real money, 
   +0.7c) and he'd share the closing-moment limit. Revisit if his edge grows. Same day: the owner deposited $2,000
   (real pool $3,269, put in $2,300); cockpit growth is now chained per bet (lib/growth.ts) so deposits don't flatten
   lines, and the widget lifts points before a deposit by it.
+- **12-03: one review for every office** (owner: "everything should match between offices"). Per-office reviews had
+  drifted on small samples of the same bets (Judson had 4 coin VPs at Associate). Now the owner's weekly review pools
+  every office's profit per $1 (hr.family_roi; counts, losses and confidence stay the owner's, since the offices'
+  bets are copies), and each office follows it (Desk.follow_review, `leader` set by desk/offices.py): same levels,
+  strikes, benches, review time and Employee of the Week, the review's news in its own feed (no owner dollars).
+  sync_playbook copies levels/strikes/benches/awards every 10 min too. Pooling the 11-26 -> 12-03 week changed no
+  level decision vs the owner's own. Office money, pools, bonus pots and pause buttons stay their own.
+- **12-03 friends' requests (parked, owner to come back to):** look-only Visit button on cockpit rows (privacy setting:
+  nothing / % only / everything, mutual), 🔥 for the day's best % return (min bets), Office of the Week, badges, and a
+  "💬 Suggest something" box -> Pushover + a cockpit card with status and replies.
 - **TODO (owner, 12-01, "very soon"): move the background jobs off GitHub Actions onto the server** as a systemd timer
   every 6 h (like kalshi-forecast). GitHub drops scheduled runs on the free plan: `desk jobs` (cron every 6 h) ran ~2x a
   day from 11-20 and skipped 15 h on 11-30/12-01, which raises the cockpit's "background jobs last ran" alert

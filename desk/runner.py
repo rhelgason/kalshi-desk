@@ -156,6 +156,9 @@ class Desk:
         # (ticker, side); a bid that would top it by a tick joins it instead. Both off for the owner's own books.
         self.lag = timedelta(0)
         self.family: dict[tuple[str, str], float] = {}
+        # One review for every office (2026-12-03): a friend's office follows the owner's real book (desk/offices.py
+        # sets `leader`) instead of reviewing itself; the owner's review pools the offices' profit per $1 (hr.family_roi)
+        self.leader: Optional[Ledger] = None
         self.tick_count = 0
         # This run's summary (desk/journal.py), saved to the `runs` table at the end of each tick
         self.journal = RunJournal()
@@ -844,13 +847,34 @@ class Desk:
             with j.phase("reconcile"):
                 await self.reconcile_live()
         # Books with auto_hr off (none since 11-09) get the weekly award only; the manager levels by hand
-        review = hr.review_due(self.policy, now)
+        # A friend's office never reviews itself: it takes the owner's review once there's a newer one
+        led = None
+        if self.leader is not None:
+            try:
+                led = self.leader_review()
+            except Exception:
+                logger.exception("Couldn't read the owner's review time; trading carries on")
+        review = bool(led) if self.leader is not None else hr.review_due(self.policy, now)
         week = self.office_pnl_since_review() if review else 0.0
         winner: Optional[str] = None  # this week's Employee of the Week, if a review runs
-        if self.config.auto_hr and review:
+        if led:
             with j.phase("review"):
-                for a in hr.run_review(self.ledger, self.roster, self.accounts, self.policy, now,
-                                       evidence=self.compute_evidence(), pool=self.pool.equity or None):
+                try:
+                    winner = self.follow_review(led)
+                except Exception:  # trading carries on; the next run tries again
+                    logger.exception("Following the family review failed")
+                    review = False
+        elif self.config.auto_hr and review:
+            with j.phase("review"):
+                family = self.family_ledgers()
+                try:
+                    actions = hr.run_review(self.ledger, self.roster, self.accounts, self.policy, now,
+                                            evidence=self.compute_evidence(), pool=self.pool.equity or None,
+                                            family=family)
+                finally:
+                    for f in family:
+                        self._safely("close office ledger", f.close)
+                for a in actions:
                     logger.info("HR: %s", a)
                     j.count(a.get("strategy") or "desk", f"review: {a.get('action') or a['kind']}")
                     if a["kind"] == "award":
@@ -1082,6 +1106,75 @@ class Desk:
         logger.warning("Kalshi's cash is $%+.2f from our books with every position agreeing: booked as a %s, "
                        "shared across the pool", amount, what)
         return amount
+
+    def family_ledgers(self) -> list[Ledger]:
+        """The friends' open offices, for the owner's review to pool (only the owner's real book has any)."""
+        if self.config.schema != "real" or self.leader is not None or not self.ledger.is_postgres:
+            return []
+        out = []
+        try:
+            for r in self.ledger._rows("SELECT slug FROM public.offices WHERE status = 'active' ORDER BY slug"):
+                try:
+                    out.append(Ledger(self.ledger.url, f"office_{r['slug']}"))
+                except Exception:
+                    logger.exception("Family review: office %s left out", r["slug"])
+        except Exception:
+            logger.exception("Family review: no offices list; reviewing the owner's book alone")
+        return out
+
+    def leader_review(self) -> Optional[str]:
+        """The owner's latest review time, if it's newer than the last one this office followed."""
+        theirs = hr.load_policy(self.leader).get("last_review")
+        mine = self.policy.get("last_review")
+        if theirs and (not mine or datetime.fromisoformat(theirs) > datetime.fromisoformat(mine)):
+            return theirs
+        return None
+
+    def follow_review(self, at: str) -> Optional[str]:
+        """
+        A friend's office takes the owner's review (one review for every office, 2026-12-03): the same levels,
+        strikes, benches and Employee of the Week, and the review's news in its own feed. Its own money, pool and
+        bonus pot stay its own. Returns the Employee of the Week, for this office's bonus pot.
+        """
+        lead = {r["key"]: hr.EmployeeRecord.from_row(r) for r in self.leader.employee_rows()}
+        moved: dict[str, tuple[int, int]] = {}  # level changes, for news the review itself doesn't explain
+        for k, rec in self.roster.items():
+            o = lead.get(k)
+            if o is None or (o.status == "fired") != (rec.status == "fired"):
+                continue  # hires and firings come with the playbook (offices.sync_playbook)
+            if rec.level != o.level:
+                moved[k] = (rec.level, o.level)
+            rec.level, rec.strikes, rec.status, rec.suspended_until, rec.awards = (
+                o.level, o.strikes, o.status, o.suspended_until, o.awards)
+            self.ledger.upsert_employee(rec.to_row())
+        t = datetime.fromisoformat(at)
+        lo, hi = (t - timedelta(minutes=10)).isoformat(), (t + timedelta(minutes=10)).isoformat()
+        winner = None
+        for e in self.leader._rows("SELECT strategy, kind, detail FROM events WHERE ts >= ? AND ts <= ?"
+                                   " AND kind IN ('hr', 'award', 'review') ORDER BY id", (lo, hi)):
+            d = json.loads(e["detail"]) if isinstance(e["detail"], str) else dict(e["detail"] or {})
+            if e["kind"] == "review":  # the count only: the owner's dollars stay the owner's
+                d = {"standings": [{"key": x.get("key")} for x in d.get("standings") or []],
+                     "period_start": d.get("period_start"), "offices": d.get("offices")}
+            elif e["kind"] == "award":
+                winner = e["strategy"]
+                d.pop("pnl", None)
+            elif e["strategy"] not in self.roster or d.get("action") in ("hired", "fired", "rehired"):
+                continue  # not on this office's staff, or news the playbook brings (offices.sync_playbook)
+            d["family"] = True
+            self.ledger.record_event(e["kind"], d, strategy=e["strategy"])
+            if d.get("action") in ("promoted", "demoted"):
+                moved.pop(e["strategy"], None)  # explained
+        for k, (was, now_level) in moved.items():  # e.g. levels this office's own reviews had set (before 12-03)
+            self.ledger.record_event("hr", {"action": "re-leveled", "from": hr.level_title(was),
+                                            "to": hr.level_title(now_level), "why": "same levels in every office",
+                                            "family": True}, strategy=k)
+        self.policy["last_review"] = at
+        hr.save_policy(self.ledger, self.policy)
+        self.inactive = {k for k, r in self.roster.items() if not r.is_working()}
+        self.multipliers = {k: r.multiplier for k, r in self.roster.items()}
+        logger.info("Followed the family review of %s (Employee of the Week: %s)", at, winner)
+        return winner
 
     def office_pnl_since_review(self) -> float:
         """The office pool's settled profit since the last review (the bonus pot takes a share)."""

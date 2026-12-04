@@ -74,12 +74,25 @@ def test_offices_follow_the_owners_playbook_but_keep_their_own_reviews():
     assert roster["maker_eth"].status == "fired"  # the owner's firing holds everywhere
     assert not sync_playbook(real, office, strategies)  # nothing new
 
-    # After that, levels are the office's own reviews'
+    # One review for every office (12-03): an office's levels are always the owner's
     rec = roster["maker_btc"]
+    rec.level, rec.strikes = 1, 1
+    office.upsert_employee(rec.to_row())
+    assert sync_playbook(real, office, strategies)
+    row = next(r for r in office.employee_rows() if r["key"] == "maker_btc")
+    assert (row["level"], row["strikes"]) == (3, 0)
+    # ...quietly while this office hasn't followed the owner's latest review yet (that review brings its own news)
+    assert not [e for e in _news(office) if e["detail"].get("action") == "re-leveled"]
+    # ...and as news once it has (the manager's hand between reviews, or lining everyone up)
+    mine = hr.load_policy(office)
+    mine["last_review"] = "2026-11-05T00:00:00+00:00"
+    hr.save_policy(office, mine)
+    rec = hr.EmployeeRecord.from_row(next(r for r in office.employee_rows() if r["key"] == "maker_btc"))
     rec.level = 1
     office.upsert_employee(rec.to_row())
     sync_playbook(real, office, strategies)
-    assert next(r for r in office.employee_rows() if r["key"] == "maker_btc")["level"] == 1
+    moved = [e for e in _news(office) if e["detail"].get("action") == "re-leveled"]
+    assert [(e["strategy"], e["detail"]["to"]) for e in moved] == [("maker_btc", "VP")]
 
     rec = hr.EmployeeRecord.from_row(next(r for r in real.employee_rows() if r["key"] == "maker_eth"))
     rec.status = "active"
@@ -88,9 +101,72 @@ def test_offices_follow_the_owners_playbook_but_keep_their_own_reviews():
     assert next(r for r in office.employee_rows() if r["key"] == "maker_eth")["status"] == "active"
 
 
+def _news(led):
+    out = led.events_since(0, 1000)
+    for e in out:
+        e["detail"] = json.loads(e["detail"]) if isinstance(e["detail"], str) else e["detail"]
+    return out
+
+
 def _desk():
     cfg = DeskConfig(crypto_series=[], broad_scan=False, use_database_url=False)
     return Desk(cfg, None, [LongshotFade()], Ledger(":memory:"))
+
+
+def test_an_office_follows_the_owners_review_instead_of_its_own():
+    desk = _desk()
+    owner = Ledger(":memory:")
+    desk.leader = owner
+    rec = desk.roster["longshot_fade"]
+    rec.level, rec.strikes = 0, 1  # this office's own (pre-12-03) review had demoted them
+    desk.ledger.upsert_employee(rec.to_row())
+    desk.policy["last_review"] = "2026-12-03T14:42:06+00:00"
+    assert desk.leader_review() is None  # the owner hasn't reviewed since
+
+    at = hr._now().isoformat()
+    owner.upsert_employee(hr.EmployeeRecord("longshot_fade", level=3, awards=4).to_row())
+    owner.record_event("award", {"title": "Employee of the Week", "pnl": 303.36, "roi": 0.06}, strategy="longshot_fade")
+    owner.record_event("hr", {"action": "hired", "level": "VP"}, strategy="longshot_fade")  # the playbook's news
+    owner.record_event("review", {"standings": [{"key": "longshot_fade", "pnl": 303.36, "roi": 0.06}],
+                                  "period_start": "2026-11-26T00:00:00+00:00", "offices": 7})
+    policy = hr.load_policy(owner)
+    policy["last_review"] = at
+    hr.save_policy(owner, policy)
+
+    assert desk.leader_review() == at
+    assert desk.follow_review(at) == "longshot_fade"
+    rec = desk.roster["longshot_fade"]
+    assert (rec.level, rec.strikes, rec.awards) == (3, 0, 4)
+    assert desk.multipliers["longshot_fade"] == hr.level_multiplier(3)
+    assert hr.load_policy(desk.ledger)["last_review"] == at and desk.leader_review() is None
+    news = {(e["kind"], e["detail"].get("action")): e["detail"] for e in _news(desk.ledger)}
+    assert "pnl" not in news[("award", None)]  # the owner's dollars stay the owner's
+    assert news[("review", None)]["standings"] == [{"key": "longshot_fade"}]
+    assert news[("hr", "re-leveled")]["to"] == "VP"  # not explained by a promotion in the review: says why
+    assert not [e for e in _news(desk.ledger) if e["detail"].get("action") == "hired" and e["detail"].get("family")]
+
+
+def test_the_owners_review_pools_every_offices_profit_per_dollar():
+    from desk.paper.account import PaperAccount
+
+    def settle(led, key, pnl, n, when, stake=10.0):
+        for i in range(n):
+            led.record_fill(key, f"T-{key}-{i}", Side.YES, stake / 0.5, 0.5, 0.0, ts=when)
+            led.record_settlement(key, f"T-{key}-{i}", 1.0, pnl / n, ts=when)
+
+    now = hr._now()
+    owner, office = Ledger(":memory:"), Ledger(":memory:")
+    roster = hr.load_roster(owner, ["maker_btc"])
+    policy = hr.load_policy(owner)
+    policy["last_review"] = (now - timedelta(days=7)).isoformat()
+    when = (now - timedelta(days=1)).isoformat()
+    settle(owner, "maker_btc", 2.5, 25, when)  # +1c per $1 on $250: not enough alone
+    settle(office, "maker_btc", 30.0, 25, when, stake=20.0)  # +6c per $1 on $500 in a friend's office
+    actions = hr.run_review(owner, roster, {"maker_btc": PaperAccount("maker_btc", 1000)}, policy, now,
+                            evidence={"maker_btc": {"confidence": 0.9, "bets": 60}}, family=[office])
+    assert roster["maker_btc"].level == 2  # pooled: $32.50 on $750 = +4.3c per $1, promoted
+    review = next(a for a in actions if a["kind"] == "review")
+    assert review["offices"] == 2 and review["standings"][0]["settled"] == 25  # counts stay the owner's
 
 
 def _bid(price, count=10.0):

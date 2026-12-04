@@ -56,6 +56,7 @@ function describe(n: NewsItem, name: React.ReactNode): { icon: string; text: Rea
         reinstated: ["▶️", <>{name} is back at work{d.why ? ` (${d.why})` : ""}</>],
         fired: ["🚪", <>{name} was fired: {d.why}</>],
         rehired: ["🔄", <>{name} was rehired as an {d.to}</>],
+        "re-leveled": ["🔁", <>{name} moved to <strong>{d.to}</strong>{d.why ? `: ${d.why}` : ""}</>],
         bonus: ["💰", <>{name} received a {money(d.amount, false)} bonus{d.why ? `: ${d.why}` : ""}</>],
         "budget cut": ["✂️", <>{name}&apos;s bankroll was cut by {money(-d.amount, false)}</>],
       };
