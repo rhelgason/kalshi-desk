@@ -339,7 +339,7 @@ class Ledger:
         """`schema` keeps a book's tables apart on Postgres (the real-money book uses "real");
         on SQLite each book simply uses its own file."""
         self.url = str(path)
-        if schema and not re.fullmatch(r"[a-z_]+", schema):
+        if schema and not re.fullmatch(r"[a-z][a-z0-9_]*", schema):  # office_connor2: a taken name gets a digit
             raise ValueError(f"bad schema name {schema!r}")
         self.schema = schema if is_postgres(self.url) and schema != "public" else None
         if is_postgres(self.url):

@@ -175,7 +175,7 @@ export async function connectKalshi(keyId: string, pemText: string): Promise<Res
     // The new-user experience moves on to its (optional) money step, then the guided tour (components/Tour.tsx)
     await home()`UPDATE public.users SET prefs = prefs || '{"nux":"money"}'::jsonb WHERE id = ${user.id} AND prefs->>'nux' = 'setup'`;
     // What Kalshi said, for the tour's estimate until the office opens with it (a couple of minutes)
-    await home()`UPDATE public.users SET prefs = prefs || ${JSON.stringify({ kalshi_balance: balance })}::jsonb WHERE id = ${user.id}`;
+    await home()`UPDATE public.users SET prefs = prefs || ${JSON.stringify({ kalshi_balance: balance })}::text::jsonb WHERE id = ${user.id}`;
     return { ok: true, balance };
   } catch (e) {
     return fail(e);
@@ -188,7 +188,7 @@ export async function connectKalshi(keyId: string, pemText: string): Promise<Res
 export async function savePrefs(prefs: Record<string, string>) {
   const user = await currentUser();
   if (!user) return;
-  await home()`UPDATE public.users SET prefs = prefs || ${JSON.stringify(prefs)}::jsonb WHERE id = ${user.id}`;
+  await home()`UPDATE public.users SET prefs = prefs || ${JSON.stringify(prefs)}::text::jsonb WHERE id = ${user.id}`;
 }
 
 export async function createInvite(name: string, forUser?: number): Promise<Result<{ link: string }>> {

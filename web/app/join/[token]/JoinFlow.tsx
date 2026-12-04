@@ -218,6 +218,7 @@ export default function JoinFlow({ token, name, owner, hasKey, signedIn, preview
             <li>Sign in at <a href="https://kalshi.com" target="_blank" rel="noreferrer">kalshi.com</a>.</li>
             <li>Click your <strong>profile</strong> (top right), then <strong>Account &amp; security</strong>.</li>
             <li>Find <strong>API keys</strong> and click <strong>Create new API key</strong>. Name it anything, like &quot;Kalshi Desk&quot;. If Kalshi asks what it may do, allow trading.</li>
+            <li>If Kalshi asks for a <strong>key type</strong>, pick <strong>RSA</strong>. The other kind won&apos;t work here.</li>
             <li>Kalshi shows you <strong>two things, only once</strong>. Keep this page open next to it.</li>
           </ol>
           <div className="key-sample">

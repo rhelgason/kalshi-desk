@@ -24,6 +24,10 @@ export function checkPem(value: string): Check | null {
   const body = t.replace(/-----(BEGIN|END) [A-Z ]+-----/g, "").replace(/[^A-Za-z0-9+/=]/g, "");
   if (begin && !end) return { ok: false, text: "It's cut off: the last line, -----END … KEY-----, is missing. Copy all of it." };
   if (!begin && end) return { ok: false, text: "The start is missing: copy from the very first line." };
+  // Kalshi offers two key types (12-03, Connor): the bot signs with RSA only. The other kind is a short key, a few
+  // lines, so a whole one (both ----- lines) that's short means the wrong type, not a bad copy.
+  if (/EC PRIVATE KEY|OPENSSH/.test(t) || (begin && end && body.length < 800))
+    return { ok: false, text: "That's the other key type. On Kalshi, make a new key and pick RSA (a long key, about 25 lines)." };
   if (body.length < 800) return { ok: false, text: "Too short to be a whole private key (they're about 25 lines). Copy all of it." };
   return { ok: true, text: begin ? "Looks like a whole private key" : "Looks like a private key (no ----- lines: that's fine, we add them)" };
 }
