@@ -1159,8 +1159,10 @@ class Desk:
             elif e["kind"] == "award":
                 winner = e["strategy"]
                 d.pop("pnl", None)
-            elif e["strategy"] not in self.roster or d.get("action") in ("hired", "fired", "rehired"):
-                continue  # not on this office's staff, or news the playbook brings (offices.sync_playbook)
+            elif e["strategy"] not in self.roster or d.get("action") in ("hired", "fired", "rehired", "reinstated"):
+                # not on this office's staff, news the playbook brings (offices.sync_playbook), or a bench ending:
+                # each office ends a copied bench on its own (hr.reinstate_expired) and says so then
+                continue
             d["family"] = True
             self.ledger.record_event(e["kind"], d, strategy=e["strategy"])
             if d.get("action") in ("promoted", "demoted"):

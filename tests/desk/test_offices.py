@@ -127,6 +127,7 @@ def test_an_office_follows_the_owners_review_instead_of_its_own():
     owner.upsert_employee(hr.EmployeeRecord("longshot_fade", level=3, awards=4).to_row())
     owner.record_event("award", {"title": "Employee of the Week", "pnl": 303.36, "roi": 0.06}, strategy="longshot_fade")
     owner.record_event("hr", {"action": "hired", "level": "VP"}, strategy="longshot_fade")  # the playbook's news
+    owner.record_event("hr", {"action": "reinstated", "why": "suspension ended"}, strategy="longshot_fade")  # theirs
     owner.record_event("review", {"standings": [{"key": "longshot_fade", "pnl": 303.36, "roi": 0.06}],
                                   "period_start": "2026-11-26T00:00:00+00:00", "offices": 7})
     policy = hr.load_policy(owner)
@@ -143,7 +144,8 @@ def test_an_office_follows_the_owners_review_instead_of_its_own():
     assert "pnl" not in news[("award", None)]  # the owner's dollars stay the owner's
     assert news[("review", None)]["standings"] == [{"key": "longshot_fade"}]
     assert news[("hr", "re-leveled")]["to"] == "VP"  # not explained by a promotion in the review: says why
-    assert not [e for e in _news(desk.ledger) if e["detail"].get("action") == "hired" and e["detail"].get("family")]
+    assert not [e for e in _news(desk.ledger)
+                if e["detail"].get("action") in ("hired", "reinstated") and e["detail"].get("family")]
 
 
 def test_the_owners_review_pools_every_offices_profit_per_dollar():
