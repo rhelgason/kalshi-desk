@@ -125,9 +125,12 @@ class CryptoFeed:
         data = await self._json("https://api.kraken.com/0/public/OHLC", {"pair": pair, "interval": 1})
         if not data or data.get("error"):
             return None
-        rows = next(v for k, v in data["result"].items() if k != "last")[-minutes:]
-        self._merge_history(symbol, [(datetime.fromtimestamp(r[0] + 60, timezone.utc), float(r[4])) for r in rows])
-        return realized_vol_from_closes([float(r[4]) for r in rows])
+        candles = next(v for k, v in data["result"].items() if k != "last")
+        # An hour more history than the vol uses, so a 4-hour move (momentum 240) always has a price to start from
+        # (12-05, Hazel's guard); the owner's run is a fresh process each time, seeded only from here
+        self._merge_history(symbol, [(datetime.fromtimestamp(r[0] + 60, timezone.utc), float(r[4]))
+                                     for r in candles[-(minutes + 60):]])
+        return realized_vol_from_closes([float(r[4]) for r in candles[-minutes:]])
 
     def _merge_history(self, symbol: str, points: list[tuple[datetime, float]]) -> None:
         hist = self.history.setdefault(symbol, deque(maxlen=2000))
@@ -136,7 +139,7 @@ class CryptoFeed:
         hist.extend(merged[-hist.maxlen:])
 
     def momentum(self, symbol: str, now: datetime, spot: float,
-                 windows: tuple[int, ...] = (5, 15, 60)) -> dict[int, float]:
+                 windows: tuple[int, ...] = (5, 15, 60, 240)) -> dict[int, float]:
         out = {}
         hist = self.history.get(symbol) or ()
         for w in windows:

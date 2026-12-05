@@ -5,6 +5,7 @@ from desk.config import DeskConfig
 from desk.kalshi.models import Side
 from desk.runner import Desk
 from desk.strategies import FinalWhistleFiona, HourlyHazel, SteadySadie, WeatherWendy
+from desk.feeds.crypto import UnderlyingQuote
 from desk.strategies.base import Snapshot
 from tests.desk.conftest import NOW, make_market
 
@@ -59,24 +60,42 @@ def hourly(yes_bid, yes_ask, close_in, strike="T86999.99"):
                        event="KXBTCD-26OCT2810", close_in=close_in)
 
 
+def btc(s, m15=0.001, m4h=0.005):
+    """A snapshot with bitcoin's price and recent moves (Hazel's guard reads them); None leaves a move unmeasured."""
+    moves = {k: v for k, v in ((15, m15), (240, m4h)) if v is not None}
+    s.underlyings["BTC"] = UnderlyingQuote("BTC", 89_000.0, momentum=moves)
+    return s
+
+
 class TestHourlyHazel:
     def test_bids_on_an_hourly_favorite_2_to_29_minutes_out(self, account):
         h = HourlyHazel()
-        [bid] = h.evaluate(snap(hourly(0.95, 0.97, timedelta(minutes=12)), now=NOW), account)
+        [bid] = h.evaluate(btc(snap(hourly(0.95, 0.97, timedelta(minutes=12)), now=NOW)), account)
         assert bid.post_only and bid.legs[0].side is Side.YES and bid.legs[0].limit_price == 0.96
         for minutes in (3, 25):
-            assert len(h.evaluate(snap(hourly(0.95, 0.97, timedelta(minutes=minutes)), now=NOW), account)) == 1
+            assert len(h.evaluate(btc(snap(hourly(0.95, 0.97, timedelta(minutes=minutes)), now=NOW)), account)) == 1
         for minutes in (1.5, 31):
-            assert h.evaluate(snap(hourly(0.95, 0.97, timedelta(minutes=minutes)), now=NOW), account) == []
+            assert h.evaluate(btc(snap(hourly(0.95, 0.97, timedelta(minutes=minutes)), now=NOW)), account) == []
 
     def test_several_strikes_in_one_hour_and_no_15_minute_coins(self, account):
         h = HourlyHazel()
-        two = snap(hourly(0.95, 0.97, timedelta(minutes=12)), hourly(0.02, 0.04, timedelta(minutes=12), "T88999.99"),
-                   now=NOW)
+        two = btc(snap(hourly(0.95, 0.97, timedelta(minutes=12)), hourly(0.02, 0.04, timedelta(minutes=12), "T88999.99"),
+                       now=NOW))
         assert len(h.evaluate(two, account)) == 2
         coin = make_market("KXBTC15M-X", yes_bid=0.95, yes_ask=0.97, series="KXBTC15M", event="KXBTC15M-X",
                            close_in=timedelta(minutes=8))
-        assert h.evaluate(snap(coin, now=NOW), account) == []
+        assert h.evaluate(btc(snap(coin, now=NOW)), account) == []
+
+    def test_sits_out_after_a_big_bitcoin_move(self, account):
+        """12-05 guard: no bids while bitcoin moved > 2% in 4 hours or > 0.6% in 15 minutes, or when it can't tell."""
+        h = HourlyHazel()
+        market = lambda: snap(hourly(0.95, 0.97, timedelta(minutes=12)), now=NOW)
+        assert len(h.evaluate(btc(market(), m15=-0.005, m4h=0.019), account)) == 1  # inside both limits
+        assert h.evaluate(btc(market(), m4h=-0.021), account) == []  # a 2.1% drop in 4 hours
+        assert h.evaluate(btc(market(), m15=0.007), account) == []  # a 0.7% jump in 15 minutes
+        assert h.evaluate(market(), account) == []  # no bitcoin price this run
+        assert h.evaluate(btc(market(), m4h=None), account) == []  # 4 hours of history missing
+        assert len(HourlyHazel(max_move_4h=0).evaluate(btc(market(), m4h=None), account)) == 1  # that limit off
 
 
 class TestFinalWhistleFiona:

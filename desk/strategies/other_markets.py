@@ -151,13 +151,39 @@ class HourlyHazel(FavoriteBidder):
     # minutes left, every price band up; the coin check didn't help here. Each hour is its own window for the cap.
     # 11-12: 2 to 29 minutes left (was 5-21): every distance and price band up again on Nov 3-12 (+0.8 to +1.4c),
     # and on Oct 4 - Nov 3 at every distance too (research/fast_coco/README.md, "Hazel's wider window").
+    # 12-05, the bitcoin guard: she sits out while bitcoin has moved more than 2% in 4 hours or 0.6% in 15 minutes.
+    # On the night of Dec 3-4 (bitcoin -26% in two days) she lost the family ~$2,970 on two hourly closes and was
+    # benched. The guard replayed on the ladder's trade tape (research/forecast/hazel_guard.py) and split over her
+    # 7,070 real bets (hazel_real_guard.py: the bets it skips lost -2.3c per $1, the ones it keeps made +0.7c); the
+    # prediction model put guarded Hazel's 6-month middle guess ~90% above benched, bad case ~18% worse
+    # (hazel_guard_model.py). Chosen after seeing that data and leaning on one crash: promising, not proven.
+    # No price, or a move it can't measure: she sits out.
     series = ("KXBTCD",)
 
     def __init__(self, min_price: float = 0.92, max_price: float = 0.995, min_seconds: float = 120,
-                 max_seconds: float = 1740, **kw):
+                 max_seconds: float = 1740, max_move_4h: float = 0.02, max_move_15m: float = 0.006, **kw):
         super().__init__(min_price=min_price, max_price=max_price, **kw)
         self.min_seconds = min_seconds
         self.max_seconds = max_seconds
+        self.max_move_4h = max_move_4h
+        self.max_move_15m = max_move_15m
+
+    def calm(self, snap: Snapshot) -> bool:
+        """Has bitcoin been calm enough to bid? (0 or less switches a limit off.)"""
+        q = snap.underlyings.get("BTC")
+        if q is None:
+            return False
+        for minutes, limit in ((240, self.max_move_4h), (15, self.max_move_15m)):
+            if limit and limit > 0:
+                move = q.momentum.get(minutes)
+                if move is None or abs(move) > limit:
+                    return False
+        return True
+
+    def evaluate(self, snap: Snapshot, account: AccountView) -> list[TradeIntent]:
+        if not self.calm(snap):
+            return []
+        return super().evaluate(snap, account)
 
     def in_hours(self, m: Market, now: datetime) -> bool:
         secs = m.seconds_to_close(now)
