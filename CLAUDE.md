@@ -295,6 +295,13 @@ settings, never in the repo. Schemas: `public` = Training, `real` = real money, 
 - **12-03 friends' requests (parked, owner to come back to):** look-only Visit button on cockpit rows (privacy setting:
   nothing / % only / everything, mutual), 🔥 for the day's best % return (min bets), Office of the Week, badges, and a
   "💬 Suggest something" box -> Pushover + a cockpit card with status and replies.
+- **12-04/05: Hazel's bitcoin guard.** The Dec 3-4 crash night cost the family ~$2,970 on Hazel's hourly closes (owner -32%,
+  halted); Hazel and Mochi (DOGE, -4.95c per $1 over 14 days) were benched by model check. Hazel came back 12-05 (owner's go)
+  with a guard (other_markets.HourlyHazel.calm): she sits out while bitcoin moved > 2% in 4 h or > 0.6% in 15 min, or when the
+  move can't be measured. The 4 h rule alone made her worse on her 7,070 real bets; the 15 min rule carries it (skipped bets
+  -2.3c, kept +0.7c). Model: 6-month middle $44k guarded vs $23k benched, bad case $4.7k vs $5.8k. Picked after seeing the
+  data and mostly one crash: **re-run research/forecast/hazel_guard_model.py ~12-19** on her guarded real bets. The hosted run
+  keeps 5 h of BTC prices between runs (cloud.KEEP_MINUTES), else she'd never bid on the owner's book.
 - **TODO (owner, 12-01, "very soon"): move the background jobs off GitHub Actions onto the server** as a systemd timer
   every 6 h (like kalshi-forecast). GitHub drops scheduled runs on the free plan: `desk jobs` (cron every 6 h) ran ~2x a
   day from 11-20 and skipped 15 h on 11-30/12-01, which raises the cockpit's "background jobs last ran" alert
