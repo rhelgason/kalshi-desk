@@ -292,6 +292,12 @@ settings, never in the repo. Schemas: `public` = Training, `real` = real money, 
   strikes, benches, review time and Employee of the Week, the review's news in its own feed (no owner dollars).
   sync_playbook copies levels/strikes/benches/awards every 10 min too. Pooling the 11-26 -> 12-03 week changed no
   level decision vs the owner's own. Office money, pools, bonus pots and pause buttons stay their own.
+- **12-05: Hourly Hazel's bitcoin guard (research, not live; she stays benched).** Replay of her rule on KXBTCD's tape,
+  Oct 23 - Dec 4 (research/fast_coco/README.md, research/forecast/hazel_guard.py): pausing while bitcoin moved > 2% in 4 h
+  (optionally also > 0.6% in 15 min) +30-65% over six weeks and halves the worst day, but costs a little in calm weeks
+  (out of sample Oct 23 - Nov 7: worse). Decide with the server runs: `hazel_real_guard.py` (do her real losers sit in the
+  skipped moments?) and `hazel_guard_model.py` (model, guarded vs as now vs benched). Building it live needs 4 h of
+  bitcoin prices in the bot.
 - **12-03 friends' requests (parked, owner to come back to):** look-only Visit button on cockpit rows (privacy setting:
   nothing / % only / everything, mutual), 🔥 for the day's best % return (min bets), Office of the Week, badges, and a
   "💬 Suggest something" box -> Pushover + a cockpit card with status and replies.

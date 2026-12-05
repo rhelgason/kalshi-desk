@@ -213,3 +213,31 @@ owner's book from $639, 1,000 futures x 3 seeds, the same futures for each setup
 ~$55-57k with Crude Clyde (oil), ~$54k with Bertie (natural gas), **~$59k with both**; averages ~$58k vs ~$67k (+17%),
 the 1-in-10 bad case about the same (~$5k). Both trade on shard 2 like the coins; makers pay no fee (quadratic).
 Training so far is too small to say much: Clyde 36 bets -0.5c, Bertie 3 bets.
+
+## Hourly Hazel's bitcoin guard: pause after a big move? (2026-12-05, `research/forecast/hazel_guard.py`)
+
+After the Dec 3-4 nights (family -$2,970 on the 2 and 3 am ET closes; Hazel benched 12-04 on the model's word). Bitcoin
+fell ~26% in two days (~$59k Wed evening -> ~$44k Fri evening ET); the 2 and 3 am hours each swung 2.6-2.7%, ~5x a normal
+hour. Her live rule replayed on KXBTCD's trade tape (`tape.py 72 30 data/tape_hz KXBTCD`, NEAR=0.02; Oct 23 - Dec 4 so far,
+~15,000 strikes; Dec 4 prices from Coinbase 1-minute closes until Binance posts the day), each look tagged with what
+bitcoin had just done. A guard that skips a look lets the next look bid, as live. The replay reproduces the night:
+the 2 and 3 am closes are the day's two worst hours (-$1,067 at $150 a strike).
+
+**In sample (Nov 7 - Dec 4, candidates fixed from this):** pausing while bitcoin's 4-hour move is over X% works at every X
+from 1.5% to 3% (+$8.4-9.5k vs +$6.5k as now at $150 a strike, worst day -$0.8-1.4k vs -$2.3k, 4 of 4 weeks up) and
+cost nothing on the days outside Dec 3-4. Adding "or the last 15 minutes moved over 0.6%" also skips bids placed inside a
+jump (Nov 23 9 am: bitcoin +4.3% in the final 4 minutes, 11 strikes lost; the early bids there are unavoidable).
+Volatility pauses cut losses more but give up calm-day profit; price floors, shorter windows and distance filters didn't help.
+
+**Out of sample (Oct 23 - Nov 7, calm, never looked at when choosing):** every guard cost a little (+$729 vs +$1,356 at
+$150; about -$800 vs +$570 at $400). The guard is insurance, not free money.
+
+**Whole period by week ($150 / $400 a strike):** as now +$7.8k (+0.53c) / +$9.8k (+0.30c); pause past 2% in 4 h +$10.2k
+(+0.78c) / +$16.4k (+0.57c); "4 h > 2% or 15 m > 0.6%" +$9.6k / +$15.1k. It loses a little in 3 of 7 weeks and wins big
+in the crash weeks; the weekly gap is ~1 standard error. Bigger bids need it more (as now at $1,000 a strike, Nov 7 -
+Dec 4: +0.07c; guarded +0.60c): big resting bids fill most when sellers dump into a move.
+
+**Not decided here.** The model (desk/forecast.py) blends her tape with ~7,000 real bets at about -0.17c; whether a guard
+helps on real money turns on whether her real losers sit in the moments it skips. Two server runs settle it:
+`hazel_real_guard.py` (real bets kept vs skipped by each guard, every family book) and `hazel_guard_model.py` (the model
+with each guarded library from `hazel_guard_libs.json.gz` and only the real bets the guard keeps; same futures; vs benched).
