@@ -30,14 +30,17 @@ def test_zero_cash_account_stays_at_zero():
 
 
 def test_feed_round_trip_keeps_recent_history():
-    feed = CryptoFeed(("BTC",))
+    feed = CryptoFeed(("BTC", "ETH"))
     now = datetime.now(timezone.utc)
-    feed._merge_history("BTC", [(now - timedelta(minutes=200), 1.0), (now - timedelta(minutes=10), 2.0)])
+    for s in ("BTC", "ETH"):
+        feed._merge_history(s, [(now - timedelta(minutes=320), 0.5), (now - timedelta(minutes=200), 1.0),
+                                (now - timedelta(minutes=10), 2.0)])
     feed.quotes["BTC"] = UnderlyingQuote("BTC", 2.0, implied_vol=0.4, realized_vol=0.2)
     feed._vol_refreshed["BTC"] = now
-    fresh = CryptoFeed(("BTC",))
+    fresh = CryptoFeed(("BTC", "ETH"))
     load_feed(fresh, dump_feed(feed))
-    assert [p for _, p in fresh.history["BTC"]] == [2.0]  # old point trimmed
+    assert [p for _, p in fresh.history["ETH"]] == [2.0]  # past 75 minutes: trimmed
+    assert [p for _, p in fresh.history["BTC"]] == [1.0, 2.0]  # bitcoin keeps 5 hours (Hazel's 4-hour guard)
     assert fresh.quotes["BTC"].realized_vol == 0.2
     assert fresh._vol_refreshed["BTC"] == now
 

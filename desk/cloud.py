@@ -160,12 +160,18 @@ def load_accounts(data: dict) -> dict[str, PaperAccount]:
     return out
 
 
+# 12-05: Hourly Hazel's guard reads bitcoin's 4-hour move, and candles are fetched only every 5 minutes, so the runs
+# between would start with too little history and she'd sit out: bitcoin keeps 5 hours, the other coins 75 minutes
+KEEP_MINUTES = {"BTC": 300}
+
+
 def dump_feed(feed: CryptoFeed, keep_minutes: int = 75) -> dict:
-    cutoff = datetime.now(timezone.utc) - timedelta(minutes=keep_minutes)
+    now = datetime.now(timezone.utc)
+    cutoff = lambda s: now - timedelta(minutes=KEEP_MINUTES.get(s, keep_minutes))
     mine = set(feed.symbols)  # coins the desk no longer watches are dropped
     return {
         # Seconds and 7 significant digits (11-17: as ISO text it was ~40 KB of the state read back every run)
-        "history": {s: [[int(t.timestamp()), float(f"{p:.7g}")] for t, p in h if t >= cutoff]
+        "history": {s: [[int(t.timestamp()), float(f"{p:.7g}")] for t, p in h if t >= cutoff(s)]
                     for s, h in feed.history.items() if s in mine},
         "quotes": {s: {"iv": q.implied_vol, "rv": q.realized_vol, "spot": q.spot, "at": q.fetched_at.isoformat()}
                    for s, q in feed.quotes.items() if s in mine},
