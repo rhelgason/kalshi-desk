@@ -130,3 +130,21 @@ def test_a_slump_today_starts_every_future_with_the_brake_on():
     b = fc.paths(slump, n=20, days=3, seed=1)["lines"]
     gain = lambda lines: sum(l[-1] - l[0] for l in lines)
     assert 0 < gain(b) < gain(a)  # the same futures, half-size bets while under the high
+
+
+def test_a_long_bench_leaves_the_futures_but_a_short_one_stays():
+    """12-06: benched staff stay pool members but don't bet; a bench past a month is left out of the model."""
+    from datetime import datetime, timedelta, timezone
+
+    from desk import hr
+    from desk.forecast import book_from
+    from desk.paper.ledger import Ledger
+
+    led = Ledger(":memory:")
+    led.set_status("live", {"pool": {"equity": 1000.0, "members": ["maker_sol", "maker_doge", "hourly_btc"]}})
+    soon = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+    for key, status, until in (("maker_sol", "active", None), ("maker_doge", "suspended", "9999-12-31T00:00:00+00:00"),
+                               ("hourly_btc", "suspended", soon)):
+        led.upsert_employee(hr.EmployeeRecord(key=key, level=3, status=status, suspended_until=until).to_row())
+    book = book_from(led, [led], tiny_library(), "real")
+    assert sorted(s.key for s in book.staff) == ["hourly_btc", "maker_sol"]

@@ -549,8 +549,14 @@ def book_from(ledger, family: list, lib: Library, name: str, paper: Optional[dic
         return None
     policy = hr.load_policy(ledger)
     settings = {**policy["pool"], **(pool.get("settings") or {})}
-    members = list(pool.get("members") or [])
-    levels = {r["key"]: int(r["level"]) for r in ledger.employee_rows()}
+    rows = ledger.employee_rows()
+    # 12-06: benched staff stay pool members (their money stays in the books) but don't bet: a bench longer than a
+    # month is left out of the futures (it had kept benched Mochi in the forecast as a VP with a negative edge)
+    soon = datetime.now(timezone.utc) + timedelta(days=30)
+    benched = {r["key"] for r in rows if r.get("status") in ("suspended", "fired")
+               and (not r.get("suspended_until") or _when(r["suspended_until"]) > soon)}
+    members = [m for m in (pool.get("members") or []) if m not in benched]
+    levels = {r["key"]: int(r["level"]) for r in rows}
     record = real_record([ledger] + [f for f in family if f is not ledger])
     others = 0.0
     for f in family:
@@ -562,6 +568,15 @@ def book_from(ledger, family: list, lib: Library, name: str, paper: Optional[dic
                 staff=build_staff(lib, members, levels, record, paper), others=others, policy=policy,
                 tested=tested_bid([ledger] + [f for f in family if f is not ledger]), peak=float(pool.get("peak") or 0),
                 history=season_days(ledger, int(policy.get("season", 1)), settings.get("timezone") or "America/Vancouver"))
+
+
+def _when(v) -> datetime:
+    """A stored time (text or datetime) as an aware datetime; unreadable counts as far off."""
+    try:
+        t = v if isinstance(v, datetime) else datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+        return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return datetime.max.replace(tzinfo=timezone.utc)
 
 
 FILL_DAYS = 10  # real days that set each employee's fill rate (since the shared closing-moment limit, 11-17)
