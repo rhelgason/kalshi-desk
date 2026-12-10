@@ -5,9 +5,9 @@ name: desk jobs
 # month); each run checks the database to decide whether autotuning is due
 # (daily by default) or was requested from the website. Then a health check
 # fails the run (GitHub emails you) if the bot has stopped reporting.
+# 12-10: the schedule moved to the server (deploy/jobs.timer: GitHub skipped scheduled runs on the free plan);
+# this stays for running them by hand: gh workflow run jobs.yml
 on:
-  schedule:
-    - cron: "23 */6 * * *"
   workflow_dispatch:
     inputs:
       force_tune:

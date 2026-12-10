@@ -49,6 +49,18 @@ ssh root@104.131.18.118 'systemctl list-timers kalshi-tick.timer --no-pager; jou
 ssh root@104.131.18.118 'systemctl stop kalshi-tick.timer'    # stop the owner's bot (bets already on settle on Kalshi)
 ```
 
+## Background jobs (2026-12-10)
+
+`python -m desk jobs` (history sync, archive backfill, autotune) then `python -m desk health`, every 6 hours at :23
+(`deploy/jobs.service` + `deploy/jobs.timer` -> `/etc/systemd/system/kalshi-jobs.{service,timer}`), low priority.
+It was a GitHub Actions schedule, which GitHub kept skipping on the free plan; the workflow stays for runs by hand
+(`gh workflow run jobs.yml`).
+
+```bash
+ssh root@104.131.18.118 'systemctl list-timers kalshi-jobs.timer --no-pager; journalctl -u kalshi-jobs -n 40 --no-pager'
+ssh root@104.131.18.118 'systemctl start kalshi-jobs.service'   # run them now
+```
+
 ## Friends' offices (2026-11-09)
 
 `python -m desk offices` (desk/offices.py, `deploy/offices.service` -> `/etc/systemd/system/kalshi-offices.service`) runs

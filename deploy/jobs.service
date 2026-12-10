@@ -1,0 +1,17 @@
+[Unit]
+Description=Kalshi Desk: background jobs every 6 hours (history sync, archive backfill, autotune, then the health check; moved off GitHub Actions 12-10)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=desk
+WorkingDirectory=/home/desk/kalshi-desk
+EnvironmentFile=/etc/kalshi-desk.env
+# '-': the health check runs even if the jobs fail
+ExecStart=-/home/desk/kalshi-desk/.venv/bin/python -u -m desk jobs --backfill-minutes 8
+ExecStart=/home/desk/kalshi-desk/.venv/bin/python -u -m desk health
+# Low priority: the trading runs come first on this one small server
+Nice=15
+TimeoutStartSec=2400
+MemoryMax=350M

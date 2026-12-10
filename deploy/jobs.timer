@@ -1,0 +1,9 @@
+[Unit]
+Description=Kalshi Desk: background jobs every 6 hours at :23 (00:23, 06:23, 12:23, 18:23 UTC)
+
+[Timer]
+OnCalendar=*-*-* 00/6:23:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
