@@ -148,3 +148,32 @@ def test_a_long_bench_leaves_the_futures_but_a_short_one_stays():
         led.upsert_employee(hr.EmployeeRecord(key=key, level=3, status=status, suspended_until=until).to_row())
     book = book_from(led, [led], tiny_library(), "real")
     assert sorted(s.key for s in book.staff) == ["hourly_btc", "maker_sol"]
+
+
+def test_hazels_record_keeps_only_the_bets_her_guard_allows():
+    """12-10: a bet placed while bitcoin was sliding 3% leaves her record, a calm one stays; no prices: unchanged."""
+    from datetime import datetime, timedelta, timezone
+
+    from desk.forecast import guarded_hazel
+    from desk.kalshi.models import Side
+    from desk.paper.ledger import Ledger
+
+    now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+    calm, wild = now - timedelta(days=2), now - timedelta(days=1)
+    px = {}
+    for i in range(-400, 1):
+        px[int((calm + timedelta(minutes=i)).timestamp())] = 100.0 * (1.0001 if i % 2 else 1.0)  # ~0.08%/h
+        px[int((wild + timedelta(minutes=i)).timestamp())] = 100.0 * (1 - 0.03 * max(0, i + 240) / 240)  # -3% in 4 h
+    led = Ledger(":memory:")
+    for ticker, at, pnl in (("KXBTCD-A-T1", calm, 0.4), ("KXBTCD-B-T1", wild, -9.6)):
+        led.record_fill("hourly_btc", ticker, Side.YES, 10, 0.96, 0.0, ts=at.isoformat())
+        led.record_settlement("hourly_btc", ticker, 1.0, pnl, ts=(at + timedelta(minutes=20)).isoformat())
+    record = {"hourly_btc": {"bets": 2, "spent": 19.2, "pnl": -9.2, "first": calm.isoformat(), "home_bets": 2,
+                             "home_days": 3.0}}
+    out = guarded_hazel(record, [led], prices=lambda a, b: px)["hourly_btc"]
+    assert (out["bets"], round(out["pnl"], 2), out["guarded_from"]) == (1, 0.4, 2)
+
+    def broken(a, b):
+        raise RuntimeError("down")
+
+    assert guarded_hazel(record, [led], prices=broken) is record

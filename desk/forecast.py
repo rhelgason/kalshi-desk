@@ -498,6 +498,87 @@ def real_record(ledgers: list, days: int = 30) -> dict[str, dict]:
     return out
 
 
+def btc_minutes(start: datetime, end: datetime) -> dict[int, float]:
+    """Coinbase's public 1-minute bitcoin closes {unix minute: price} (300 a request)."""
+    import time
+
+    import httpx
+
+    out, t = {}, start
+    with httpx.Client(timeout=20, headers={"User-Agent": "market-data/1.0"}) as cl:
+        while t < end:
+            e = min(t + timedelta(minutes=300), end)
+            r = None
+            for attempt in range(4):
+                r = cl.get("https://api.exchange.coinbase.com/products/BTC-USD/candles",
+                           params={"granularity": 60, "start": t.isoformat(), "end": e.isoformat()})
+                if r.status_code == 200:
+                    break
+                time.sleep(1 + attempt)
+            if r is None or r.status_code != 200:
+                raise RuntimeError(f"Coinbase candles {r.status_code if r is not None else '?'}")
+            for row in r.json():
+                out[int(row[0])] = float(row[4])
+            t = e
+            time.sleep(0.12)
+    return out
+
+
+def calm_at(px: dict[int, float], at: datetime, hazel) -> Optional[bool]:
+    """Would Hazel's guard (HourlyHazel.calm's limits) have let her bid at `at`? None when the prices are missing."""
+    m = int(at.timestamp()) // 60 * 60
+    get = lambda s: next((px[s - 60 * i] for i in range(3) if s - 60 * i in px), None)
+    now = get(m)
+    if not now:
+        return None
+    for minutes, limit in ((240, hazel.max_move_4h), (15, hazel.max_move_15m)):
+        if limit and limit > 0:
+            past = get(m - 60 * minutes)
+            if not past or abs(math.log(now / past)) > limit:
+                return False
+    if hazel.max_vol_1h and hazel.max_vol_1h > 0:
+        closes = [c for c in (get(m - 60 * i) for i in range(60, -1, -1)) if c]
+        if len(closes) < 20:
+            return None
+        rets = [math.log(b / a) for a, b in zip(closes, closes[1:])]
+        if math.sqrt(sum(r * r for r in rets) / len(rets) * 60) > hazel.max_vol_1h:
+            return False
+    return True
+
+
+def guarded_hazel(record: dict[str, dict], ledgers: list, days: int = 30, prices=btc_minutes) -> dict[str, dict]:
+    """12-10: Hazel's real record counts only the bets her bitcoin guards (as they are now) would have let through, so
+    the model judges the employee she is today, not the one who bid through the Dec 3-4 crash. Her first fill on each
+    market decides; on any failure (no candles) the record is left as it was."""
+    from desk.strategies.other_markets import HourlyHazel
+
+    if "hourly_btc" not in record:
+        return record
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    bets = []
+    for led in ledgers:
+        bets += [(r, led is ledgers[0]) for r in led._rows(
+            "SELECT s.ticker, s.pnl, f.c, f.first FROM settlements s JOIN (SELECT ticker, SUM(count * price + fee) AS c,"
+            " MIN(ts) AS first FROM fills WHERE strategy = 'hourly_btc' AND ts >= ? GROUP BY ticker) f ON f.ticker = s.ticker"
+            " WHERE s.strategy = 'hourly_btc' AND s.ts >= ?", (since.isoformat(), since.isoformat()))]
+    if not bets:
+        return record
+    try:
+        px = prices(since - timedelta(hours=5), datetime.now(timezone.utc))
+    except Exception as e:  # noqa: BLE001 - the model still runs on her full record
+        print(f"Hazel's guard filter skipped: {e}", flush=True)
+        return record
+    hazel = HourlyHazel()
+    old = record["hourly_btc"]
+    o = {**old, "bets": 0, "spent": 0.0, "pnl": 0.0, "home_bets": 0, "guarded_from": old["bets"]}
+    for r, home in bets:
+        at = datetime.fromisoformat(str(r["first"]).replace("Z", "+00:00"))
+        if calm_at(px, at, hazel):
+            o["bets"] += 1; o["spent"] += float(r["c"] or 0); o["pnl"] += float(r["pnl"] or 0)
+            o["home_bets"] += int(home)
+    return {**record, "hourly_btc": o}
+
+
 def build_staff(lib: Library, members: list[str], levels: dict[str, int], record: dict[str, dict],
                 paper: Optional[dict[str, dict]] = None) -> list[Staff]:
     """Edges: the tape's (or the assumed prior), Training's recent paper bets at half weight, and real bets, blended
@@ -557,7 +638,8 @@ def book_from(ledger, family: list, lib: Library, name: str, paper: Optional[dic
                and (not r.get("suspended_until") or _when(r["suspended_until"]) > soon)}
     members = [m for m in (pool.get("members") or []) if m not in benched]
     levels = {r["key"]: int(r["level"]) for r in rows}
-    record = real_record([ledger] + [f for f in family if f is not ledger])
+    record = guarded_hazel(real_record([ledger] + [f for f in family if f is not ledger]),
+                           [ledger] + [f for f in family if f is not ledger])
     others = 0.0
     for f in family:
         if f is ledger:
