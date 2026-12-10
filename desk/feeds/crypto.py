@@ -46,6 +46,8 @@ class UnderlyingQuote:
     sources: dict[str, float] = field(default_factory=dict)
     # Log return over the last N minutes, e.g. {15: 0.002} = up 0.2% in 15 min
     momentum: dict[int, float] = field(default_factory=dict)
+    # 12-10: how wild the last hour was: sd of log returns, per hour (0.006 = 0.6%/h; calm bitcoin ~0.3%/h)
+    vol_1h: Optional[float] = None
     fetched_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
     def vol(self, implied_weight: float = 0.7) -> Optional[float]:
@@ -150,6 +152,15 @@ class CryptoFeed:
                 out[w] = math.log(spot / past[-1])
         return out
 
+    def recent_vol(self, symbol: str, now: datetime, minutes: int = 60) -> Optional[float]:
+        """Realized vol over the last `minutes`, per hour, from whatever points the history holds (uneven gaps are
+        scaled by their length). None with under 20 minutes of points."""
+        pts = [(t, p) for t, p in (self.history.get(symbol) or ()) if now - timedelta(minutes=minutes) <= t <= now and p > 0]
+        if len(pts) < 10 or (pts[-1][0] - pts[0][0]).total_seconds() < 1200:
+            return None
+        sq = sum(math.log(b / a) ** 2 for (_, a), (_, b) in zip(pts, pts[1:]))
+        return math.sqrt(sq / (pts[-1][0] - pts[0][0]).total_seconds() * 3600)
+
     def fresh_quotes(self, now: Optional[datetime] = None,
                      max_age: float = MAX_QUOTE_AGE_SECONDS) -> dict[str, UnderlyingQuote]:
         now = now or datetime.now(timezone.utc)
@@ -189,6 +200,7 @@ class CryptoFeed:
                 self._vol_refreshed[sym] = quote.fetched_at
             self._merge_history(sym, [(quote.fetched_at, quote.spot)])
             quote.momentum = self.momentum(sym, quote.fetched_at, quote.spot)
+            quote.vol_1h = self.recent_vol(sym, quote.fetched_at)
             self.quotes[sym] = quote
 
         await asyncio.gather(*(one(s) for s in self.symbols))

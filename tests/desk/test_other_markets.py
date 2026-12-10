@@ -60,10 +60,10 @@ def hourly(yes_bid, yes_ask, close_in, strike="T86999.99"):
                        event="KXBTCD-26OCT2810", close_in=close_in)
 
 
-def btc(s, m15=0.001, m4h=0.005):
+def btc(s, m15=0.001, m4h=0.005, vol=0.003):
     """A snapshot with bitcoin's price and recent moves (Hazel's guard reads them); None leaves a move unmeasured."""
     moves = {k: v for k, v in ((15, m15), (240, m4h)) if v is not None}
-    s.underlyings["BTC"] = UnderlyingQuote("BTC", 89_000.0, momentum=moves)
+    s.underlyings["BTC"] = UnderlyingQuote("BTC", 89_000.0, momentum=moves, vol_1h=vol)
     return s
 
 
@@ -96,6 +96,22 @@ class TestHourlyHazel:
         assert h.evaluate(market(), account) == []  # no bitcoin price this run
         assert h.evaluate(btc(market(), m4h=None), account) == []  # 4 hours of history missing
         assert len(HourlyHazel(max_move_4h=0).evaluate(btc(market(), m4h=None), account)) == 1  # that limit off
+        assert h.evaluate(btc(market(), vol=0.009), account) == []  # 12-10: a wild hour without a big net move
+        assert h.evaluate(btc(market(), vol=None), account) == []  # can't tell how wild
+        assert len(HourlyHazel(max_vol_1h=0).evaluate(btc(market(), vol=None), account)) == 1
+
+
+def test_recent_vol_scales_uneven_gaps():
+    from datetime import timedelta as td
+
+    from desk.feeds.crypto import CryptoFeed
+
+    f = CryptoFeed(("BTC",))
+    # +-0.1% every minute for an hour: sd 0.1% per minute = 0.1% * sqrt(60) per hour
+    f._merge_history("BTC", [(NOW - td(minutes=60 - i), 100.0 * (1.001 if i % 2 else 1.0)) for i in range(61)])
+    v = f.recent_vol("BTC", NOW)
+    assert abs(v - 0.001 * 60 ** 0.5) < 0.0003
+    assert f.recent_vol("BTC", NOW - td(minutes=50)) is None  # under 20 minutes of points
 
 
 class TestFinalWhistleFiona:

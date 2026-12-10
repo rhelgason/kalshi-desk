@@ -158,15 +158,20 @@ class HourlyHazel(FavoriteBidder):
     # prediction model put guarded Hazel's 6-month middle guess ~90% above benched, bad case ~18% worse
     # (hazel_guard_model.py). Chosen after seeing that data and leaning on one crash: promising, not proven.
     # No price, or a move it can't measure: she sits out.
+    # 12-10, a volatility limit too (max_vol_1h): after the crash bitcoin swung 0.5-2.3%/h for a week without big net
+    # moves, so the move guard let her bid and she lost -1.28c per $1 ($111k, Dec 5-10) while the coin team made money.
+    # On her real bets before that, pausing above 0.6%/h kept +1.4c per $1 and skipped -2.1c (hazel_real_guard.py).
     series = ("KXBTCD",)
 
     def __init__(self, min_price: float = 0.92, max_price: float = 0.995, min_seconds: float = 120,
-                 max_seconds: float = 1740, max_move_4h: float = 0.02, max_move_15m: float = 0.006, **kw):
+                 max_seconds: float = 1740, max_move_4h: float = 0.02, max_move_15m: float = 0.006, max_vol_1h: float = 0.006,
+                 **kw):
         super().__init__(min_price=min_price, max_price=max_price, **kw)
         self.min_seconds = min_seconds
         self.max_seconds = max_seconds
         self.max_move_4h = max_move_4h
         self.max_move_15m = max_move_15m
+        self.max_vol_1h = max_vol_1h
 
     def calm(self, snap: Snapshot) -> bool:
         """Has bitcoin been calm enough to bid? (0 or less switches a limit off.)"""
@@ -178,6 +183,8 @@ class HourlyHazel(FavoriteBidder):
                 move = q.momentum.get(minutes)
                 if move is None or abs(move) > limit:
                     return False
+        if self.max_vol_1h and self.max_vol_1h > 0 and (q.vol_1h is None or q.vol_1h > self.max_vol_1h):
+            return False
         return True
 
     def evaluate(self, snap: Snapshot, account: AccountView) -> list[TradeIntent]:
