@@ -302,6 +302,21 @@ settings, never in the repo. Schemas: `public` = Training, `real` = real money, 
   -2.3c, kept +0.7c). Model: 6-month middle $44k guarded vs $23k benched, bad case $4.7k vs $5.8k. Picked after seeing the
   data and mostly one crash: **re-run research/forecast/hazel_guard_model.py ~12-19** on her guarded real bets. The hosted run
   keeps 5 h of BTC prices between runs (cloud.KEEP_MINUTES), else she'd never bid on the owner's book.
+- **12-10: the December slump was Hazel, not the strategy.** Dec 1-10, family: Hazel -$3,475, Mochi -$1,261 (3 windows
+  Dec 1-2, benched), everyone else +$2,478 (~+1.9c per $1, like November). Bitcoin swung 0.5-2.3%/h every hour after the
+  crash without big net moves, so Hazel's move guard let her bid: guarded Hazel -1.28c per $1 on $111k (Dec 5-10).
+  **Hazel benched again 12-10 in all 7 offices.** Added a volatility limit (HourlyHazel.max_vol_1h 0.6%/h from the feed's
+  CryptoFeed.recent_vol; quote.vol_1h). On her real bets, move guard + 1h vol <= 0.6%/h kept 4,512 bets at +1.13c vs the
+  move guard alone +0.40c. **Pending: the model runs on the server** /home/desk/hazel_guard_model2.txt (as now / move
+  guard / benched with the new bets) and /home/desk/hazel_guard_model_vol.txt (move guard + vol limits; tape edge is the
+  move guard's, an approximation). Bring her back only if "move guard + 1h vol <= 0.6%/h" beats "benched" at 6 months
+  (p50) without a much worse p10; otherwise she stays benched until bitcoin calms and the model is rerun.
+- **12-10: first Polymarket US replay: no edge yet** (research/polymarket/replay.py on /home/desk/pm_tape, 21 days,
+  Nov 19-Dec 10; run it on a Mac: the 1 GB server ran out of memory). Sadie's rule, fills from the recording's `traded`
+  jumps: -1.7c per $1 strict / -0.8c loose; with the coin check (spot vs the window's `beat`, Coinbase 1-minute vol)
+  -2.3c strict / -0.6c loose. Only 98c+ bids paid (+1.7c, ~170-400 bets). BTC has the depth (~$9-10k traded at or through
+  our price per bet), oil +1.1c but ~$70 a bet. Maker rebates left out. Don't open an account; keep recording and rerun
+  monthly (calm weeks may differ: these were the crash weeks, though Kalshi's coin team made money in them).
 - **TODO (owner, 12-01, "very soon"): move the background jobs off GitHub Actions onto the server** as a systemd timer
   every 6 h (like kalshi-forecast). GitHub drops scheduled runs on the free plan: `desk jobs` (cron every 6 h) ran ~2x a
   day from 11-20 and skipped 15 h on 11-30/12-01, which raises the cockpit's "background jobs last ran" alert
