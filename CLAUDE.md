@@ -317,6 +317,16 @@ settings, never in the repo. Schemas: `public` = Training, `real` = real money, 
   -2.3c strict / -0.6c loose. Only 98c+ bids paid (+1.7c, ~170-400 bets). BTC has the depth (~$9-10k traded at or through
   our price per bet), oil +1.1c but ~$70 a bet. Maker rebates left out. Don't open an account; keep recording and rerun
   monthly (calm weeks may differ: these were the crash weeks, though Kalshi's coin team made money in them).
+- **12-10/11: Hazel back with the volatility limit, then auto-benched** by the 12-11 weekly review until 12-18 (her
+  guard-kept real bets split by period: kept beat skipped in all 4 periods since Nov 1, +1.19c vs -1.87c; the nightly
+  forecast now counts only guard-allowed bets, forecast.guarded_hazel). Background jobs moved to the server
+  (kalshi-jobs.timer, every 6 h; GitHub workflow is manual-only now).
+- **12-12: the owner fell under the money put in** (pool $2,274 vs $2,327; high $5,066). Season by employee (owner):
+  ZEC/BNB/NEAR/ETH/BTC/gas/oil +$2,030; Hazel -$737, SOL -$624, DOGE -$331, XRP -$271. Coin bets by their coin's 1-hour
+  volatility (real, family, 45 days): no pattern (+2.0 / -0.4 / +0.6 / +0.6c by quartile), so no volatility guard for
+  the coin team. December coin edge ~break-even with bets ~5x November's size. research/forecast/sol_xrp_check.py:
+  **SOL benched** in all 7 offices (6-month middle $51.3k vs $47.2k as now, bad case $7.8k vs $6.5k); XRP benched: no
+  gain (kept); everyone Associate (no VPs): +3%, inside the noise, slightly better bad case (levels kept).
 - **TODO (owner, 12-01, "very soon"): move the background jobs off GitHub Actions onto the server** as a systemd timer
   every 6 h (like kalshi-forecast). GitHub drops scheduled runs on the free plan: `desk jobs` (cron every 6 h) ran ~2x a
   day from 11-20 and skipped 15 h on 11-30/12-01, which raises the cockpit's "background jobs last ran" alert
