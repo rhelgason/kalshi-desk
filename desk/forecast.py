@@ -63,6 +63,13 @@ BET_SD = 0.20  # one bet's profit per $1 varies by about this much (a 96c favour
 # ...and however many bets we have, the market itself can change (more makers, calmer coins): at least this much
 # doubt about any edge, shared by all employees (they all lean on the same dips)
 REGIME_SD = 0.006
+# 12-13 (grading the model: of 88 seven-day calls across the offices only 40% landed inside its p10-p90 and 44% under
+# p10): real edges wobble. Owner's real bets in two-week windows since Nov 5 (ETH +3.0 / -2.0 / +3.4c, NEAR +3.3 / +5.7 /
+# -0.1c, ...) vary by ~2.2c per employee beyond luck. Each future redraws every employee's edge every WOBBLE_DAYS around
+# its long-run draw, half of it shared (they all lean on the same dips); mean zero, so it widens the fan, not the middle.
+WOBBLE_SD = 0.022
+WOBBLE_DAYS = 14
+WOBBLE_SHARED = 0.5
 SLOTS = 96  # closing moments a day
 HORIZON = 180
 # Real bids so far fill like the tape up to ~$60 a window (11-17: 95-100% of the bid in windows that filled). Bigger
@@ -279,9 +286,14 @@ class Forecaster:
             # Every family office runs the same rules on the same markets, so they grow at about the same pace:
             # the others' share of each family bid stays what it is today
             ratio = book.others / start if start > 0 else 0.0
+            now_edges = edges
             for d in range(1, days + 1):
+                if WOBBLE_SD > 0 and (d - 1) % WOBBLE_DAYS == 0:
+                    shared = rng.gauss(0, 1)
+                    own = math.sqrt(1 - WOBBLE_SHARED ** 2)
+                    now_edges = {k: e + WOBBLE_SD * (WOBBLE_SHARED * shared + own * rng.gauss(0, 1)) for k, e in edges.items()}
                 before = eq
-                eq = max(0.0, self._day(rng, staff, edges, eq, st, ratio, book.settings, week, room=room, tested=book.tested))
+                eq = max(0.0, self._day(rng, staff, now_edges, eq, st, ratio, book.settings, week, room=room, tested=book.tested))
                 worst = min(worst, eq / before - 1 if before > 0 else 0)
                 line.append(eq)
                 if reviews and d % 7 == 0:

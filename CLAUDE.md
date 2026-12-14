@@ -327,6 +327,13 @@ settings, never in the repo. Schemas: `public` = Training, `real` = real money, 
   the coin team. December coin edge ~break-even with bets ~5x November's size. research/forecast/sol_xrp_check.py:
   **SOL benched** in all 7 offices (6-month middle $51.3k vs $47.2k as now, bad case $7.8k vs $6.5k); XRP benched: no
   gain (kept); everyone Associate (no VPs): +3%, inside the noise, slightly better bad case (levels kept).
+- **12-13: the prediction model graded** (every office's `_forecast.log`, 88 seven-day calls since 11-17, deposits
+  taken out): only 40% landed inside p10-p90, 44% under p10, median 7-day call +38% vs actual -0.2%. Cause: the owner's
+  active staff matched it (last 16 days the 9 still betting made +2.12c per $1, ~$145/day, the model's ~4.4%/day), but
+  Hazel was half of all volume and went -1.13c, SOL/DOGE -4.2c; and its edge doubt was too tight. Measured: real edges
+  wobble ~2.2c between two-week windows beyond luck (REGIME_SD was 0.6c). Fix: forecast.WOBBLE_SD 2.2c redrawn every
+  14 days (half shared): 7-day p10 x1.02 -> x0.77 at the same middle; ~1 in 5 past calls under the new p10. Edge per $1
+  does NOT fall with bet size for the coin team (real bets > $200: +1.29c on $165k); Hazel's big bets did (-1.49c).
 - **TODO (owner, 12-01, "very soon"): move the background jobs off GitHub Actions onto the server** as a systemd timer
   every 6 h (like kalshi-forecast). GitHub drops scheduled runs on the free plan: `desk jobs` (cron every 6 h) ran ~2x a
   day from 11-20 and skipped 15 h on 11-30/12-01, which raises the cockpit's "background jobs last ran" alert
