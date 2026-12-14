@@ -33,5 +33,18 @@ export const factorAt = (g: [number, number][], t: number) => {
 };
 export const putInAt = (l: ReturnLine, t: number) => l.putIn - (l.moves ?? []).filter((m) => m[0] > t).reduce((s, m) => s + m[1], 0);
 
-/** Growth over the whole season, as a fraction (0.5 = +50%): what $1 there from the start became, minus 1. */
-export const seasonGrowth = (l: ReturnLine) => { const g = growth(l); return g[g.length - 1][1] - 1; };
+/**
+ * 12-13 (owner: the fund-style number confused people, e.g. +241% while barely above the money put in): the plain
+ * return. Profit since `start` over the money at work: what the office was worth at `start` plus money added since.
+ * From the season's start that is simply profit over money put in. (growth() above stays for reference.)
+ */
+export function simpleReturn(l: ReturnLine, sumAt: (t: number) => number, start: number, t: number): number {
+  const s0 = sumAt(start), atWork = putInAt(l, t) + s0;
+  return atWork > 0 ? (sumAt(t) - s0) / atWork : 0;
+}
+
+/** The season's return, as a fraction (0.15 = +15%): profit so far over money put in. */
+export const seasonGrowth = (l: ReturnLine) => {
+  const profit = l.pnl[l.pnl.length - 1]?.[1] ?? 0;
+  return l.putIn > 0 ? profit / l.putIn : 0;
+};

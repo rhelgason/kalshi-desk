@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { pct } from "@/lib/format";
 import { fmtWhen, updatedAgo } from "./PortfolioChart";
 import { niceTicks, smoothPath, useWidth } from "./useWidth";
-import { factorAt, growth, putInAt } from "@/lib/growth";
+import { putInAt, simpleReturn } from "@/lib/growth";
 
 export type { ReturnLine } from "@/lib/growth";
 import type { ReturnLine } from "@/lib/growth";
@@ -58,14 +58,15 @@ export default function ReturnsChart({ lines, from, now, checked, mine, height =
   const pad = { l: 8, r: narrow ? 110 : 120, t: 12, b: 24 };
   const w = Math.max(100, width - pad.l - pad.r), h = height - pad.t - pad.b;
 
-  // Each office: when its line starts, and its growth since then (chained per bet, so deposits don't count as growth)
+  // Each office: when its line starts, and its plain return since then (12-13: profit over the money at work, so the
+  // end of the line is what you made on what you put in; the fund-style chained number confused people)
   let made = 0, worth = 0;
   const offices = lines.map((l) => {
-    const start = Math.max(from, l.since), s0 = sumAt(l, start), g = growth(l), f0 = factorAt(g, start);
+    const start = Math.max(from, l.since), s0 = sumAt(l, start);
     made += (l.pnl[l.pnl.length - 1]?.[1] ?? 0) - s0;
     // all offices together: profit in the range over the money at work in it (worth at the start plus money added)
     worth += (putInAt(l, start) + s0) + (putInAt(l, now) - putInAt(l, start));
-    return { l, start, ret: (t: number) => (t < start ? null : factorAt(g, t) / f0 - 1) };
+    return { l, start, ret: (t: number) => (t < start ? null : simpleReturn(l, (x) => sumAt(l, x), start, t)) };
   });
   const together = worth ? made / worth : 0;
   const x0 = Math.min(...offices.map((o) => o.start)), x1 = now;

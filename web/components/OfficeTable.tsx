@@ -18,7 +18,7 @@ type Col = { key: string; label: string; value: (r: OfficeRow) => number; show: 
 
 /** Green or red by the number as shown, rounded to `step` (−0.1¢ is red; what shows as 0 stays plain). */
 const tone = (v: number, step = 0.01) => { const r = Math.round(v / step); return r > 0 ? "up" : r < 0 ? "down" : ""; };
-// 11-29: the chart's growth (deposits don't count as growth), so the two agree
+// The chart's return (12-13: plain profit over money put in), so the two agree
 const ret = (r: OfficeRow) => r.growth;
 
 /**
