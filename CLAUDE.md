@@ -334,6 +334,11 @@ settings, never in the repo. Schemas: `public` = Training, `real` = real money, 
   wobble ~2.2c between two-week windows beyond luck (REGIME_SD was 0.6c). Fix: forecast.WOBBLE_SD 2.2c redrawn every
   14 days (half shared): 7-day p10 x1.02 -> x0.77 at the same middle; ~1 in 5 past calls under the new p10. Edge per $1
   does NOT fall with bet size for the coin team (real bets > $200: +1.29c on $165k); Hazel's big bets did (-1.49c).
+- **12-13: leads closed.** Fast Sadie trial stopped (`fast-coco.service` disabled; 7 weeks: always-on fills more but
+  worse, -$16 / -$5 vs the 2-minute twin; `desk fast-report` still reads its history). New Kalshi room: ADA/BCH/TON/LTC/
+  AVAX/LINK/DOT 15-min still have no markets; index hourly ladders now trade ~0.6-0.95M contracts a week-day (S&P,
+  Nasdaq) but already lost at every distance (research/fast_coco/README.md, Oct 23-Nov 12); other coins' hourly ladders
+  failed; currencies thin. Kalshi API: volume fields are now `volume_fp` / `volume_24h_fp` (strings).
 - **TODO (owner, 12-01, "very soon"): move the background jobs off GitHub Actions onto the server** as a systemd timer
   every 6 h (like kalshi-forecast). GitHub drops scheduled runs on the free plan: `desk jobs` (cron every 6 h) ran ~2x a
   day from 11-20 and skipped 15 h on 11-30/12-01, which raises the cockpit's "background jobs last ran" alert
