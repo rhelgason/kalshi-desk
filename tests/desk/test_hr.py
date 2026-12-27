@@ -202,7 +202,7 @@ def test_too_few_bets_neither_promote_nor_protect():
                             evidence={"new": {"confidence": 0.92, "bets": 12}, "slump": {"confidence": 0.92, "bets": 12}})
     assert roster["new"].level == 1 and roster["slump"].level == 1  # held back; demoted
     held = next(a for a in actions if a.get("action") == "held back")
-    assert "12 of 30 bets" in held["why"]
+    assert "12 of 30 closing times" in held["why"]
 
 
 def test_twins_follow_their_siblings_settings():

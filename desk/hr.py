@@ -411,7 +411,8 @@ def run_review(ledger: Ledger, roster: dict[str, EmployeeRecord], accounts: dict
         ev = evidence.get(k) or {}
         # Under MIN_BETS the score is "too early to tell": it neither earns a
         # promotion nor protects from a demotion
-        conf = float(ev.get("confidence", 0.5)) if int(ev.get("bets", 0)) >= MIN_BETS else 0.5
+        seen = int(ev.get("moments", ev.get("bets", 0)))  # separate closing moments (evidence.py, 12-26)
+        conf = float(ev.get("confidence", 0.5)) if seen >= MIN_BETS else 0.5
         if pool and -st.pnl > float(policy["max_loss_suspend"]) * pool:
             _suspend(rec, now, float(policy["suspend_days"]))
             act(k, "hr", action="suspended", why=f"lost {-st.pnl / pool:.0%} of the office pool this period",
@@ -422,9 +423,9 @@ def run_review(ledger: Ledger, roster: dict[str, EmployeeRecord], accounts: dict
                 rec.strikes = 0
                 act(k, "hr", action="promoted", to=level_title(rec.level), roi=round(st.roi, 4),
                     confidence=round(conf, 3))
-            elif int(ev.get("bets", 0)) < MIN_BETS:
+            elif seen < MIN_BETS:
                 act(k, "hr", action="held back", roi=round(st.roi, 4), confidence=round(conf, 3),
-                    why=f"good period, but only {int(ev.get('bets', 0))} of {MIN_BETS} bets so far: too early to tell")
+                    why=f"good period, but bets on only {seen} of {MIN_BETS} closing times so far: too early to tell")
             else:
                 act(k, "hr", action="held back", roi=round(st.roi, 4), confidence=round(conf, 3),
                     why=f"good period, but only {conf:.0%} sure it isn't luck")

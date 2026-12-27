@@ -26,17 +26,25 @@ export function perDollar(bets: Bet[]): number | null {
 }
 
 /**
- * How sure we can be that bets make money by skill, not luck (11-16, the cockpit's "Is it working?"): each bet's
- * return per $1, then the chance its average is really above zero (a one-sided t-test, normal approximation).
- * Simpler than the desk's own evidence (desk/evidence), which the employee pages use, but the same idea.
+ * How sure we can be that bets make money by skill, not luck (the cockpit's "Is it working?"). Rebuilt 12-26: it used to
+ * count every bet as separate proof and every bet the same size, but the offices copy each other's bets, bets that close
+ * together win and lose together, and a $5 win outvoted a $250 loss. Now a day is one piece of evidence, in dollars, all
+ * offices together: profit per $1 bet, against how much it swings from day to day.
  */
 export function skillOdds(bets: Bet[]) {
-  const r = bets.filter((b) => b.cost).map((b) => b.pnl / b.cost!);
-  const n = r.length;
-  if (n < 2) return { confidence: 0.5, verdict_key: "too_early" as const, bets: n };
-  const mean = r.reduce((s, v) => s + v, 0) / n;
-  const sd = Math.sqrt(r.reduce((s, v) => s + (v - mean) ** 2, 0) / (n - 1)) || 1e-9;
-  const t = mean / (sd / Math.sqrt(n));
+  const n = countOf(bets);
+  const by = new Map<string, { pnl: number; cost: number }>();
+  for (const b of bets) {
+    if (!b.cost) continue;
+    const k = dayOf(b.t, "America/Vancouver"), d = by.get(k) ?? { pnl: 0, cost: 0 };
+    d.pnl += b.pnl; d.cost += b.cost;
+    by.set(k, d);
+  }
+  const ds = [...by.values()], cost = ds.reduce((s, d) => s + d.cost, 0);
+  if (ds.length < 14) return { confidence: 0.5, verdict_key: "too_early" as const, bets: n };
+  const mean = ds.reduce((s, d) => s + d.pnl, 0) / cost;
+  const se = Math.sqrt((ds.reduce((s, d) => s + (d.pnl - mean * d.cost) ** 2, 0) * ds.length) / (ds.length - 1)) / cost || 1e-9;
+  const t = mean / se;
   // The normal curve's area below t (Abramowitz & Stegun 7.1.26, good to 1e-7)
   const z = Math.abs(t) / Math.SQRT2, k = 1 / (1 + 0.3275911 * z);
   const erf = 1 - (((((1.061405429 * k - 1.453152027) * k) + 1.421413741) * k - 0.284496736) * k + 0.254829592) * k * Math.exp(-z * z);

@@ -130,7 +130,10 @@ def test_real_book_builds_sadies_coin_specialists():
                     ("maker_near", "NEAR"), ("maker_bnb", "BNB"), ("maker_zec", "ZEC")):
         s = staff[k]
         assert s.coins == [coin] and s.odds_margin == 0.0
-        assert (s.min_price, s.max_price, s.min_seconds, s.max_seconds) == (0.92, 0.99, 300, 540)
+        # 95c+ on real money since 12-26 (Training keeps 92c, to compare)
+        assert (s.min_price, s.max_price, s.min_seconds, s.max_seconds) == (0.95, 0.99, 300, 540)
+    training = {s.key: s for s in build_strategies(hr_config(DeskConfig.load(ROOT / "desk.yaml")))}
+    assert training["maker_eth"].min_price == 0.92
     pretend = {s.key for s in build_strategies(hr_config(DeskConfig.load(ROOT / "desk.yaml")))}
     assert {"maker_btc", "maker_eth", "maker_sol", "maker_xrp", "maker_doge"} <= pretend and "heavy_maker" not in pretend
     # The thinner coins (2026-11-02) are Training only, and Training watches their markets and prices

@@ -205,7 +205,7 @@ WITH pieces AS (
     GROUP BY strategy, ticker, season, side
 ),
 bets AS (
-    SELECT f.strategy, f.price, f.model_prob, f.count, f.fpc,
+    SELECT f.strategy, f.ticker, f.price, f.model_prob, f.count, f.fpc,
            CASE WHEN f.side = 'yes' THEN s.yes_value ELSE 1 - s.yes_value END AS outcome
     FROM pieces f
     JOIN settlements s ON s.strategy = f.strategy AND s.ticker = f.ticker AND s.season = f.season
@@ -269,14 +269,19 @@ def evidence_report(ledger: Ledger, strategies: list[str]) -> list:
 
 def evidence_report_sql(ledger: Ledger, strategies: list[str]) -> list:
     """Same as evidence_report(), aggregated inside Postgres."""
-    from desk.paper.evidence import evidence_from_stats
+    from desk.paper.evidence import evidence_from_sums
 
-    rows = ledger._rows((_BETS_CTE + """
-        SELECT strategy, count(*) AS n, avg(outcome - price - fpc) AS mean,
-               coalesce(stddev_samp(outcome - price - fpc), 0) AS sd,
-               sum(count) AS contracts, sum(count * (outcome - price - fpc)) AS pnl
-        FROM bets GROUP BY strategy
+    # Per employee and closing moment (evidence.moment_of), then added up: one row per employee crosses the network
+    rows = ledger._rows((_BETS_CTE + """,
+        moments AS (
+            SELECT strategy, coalesce(nullif(split_part(ticker, '-', 2), ''), ticker) AS moment, count(*) AS n,
+                   sum(count) AS c, sum(count * (outcome - price - fpc)) AS p, sum(count * count * price * (1 - price)) AS v
+            FROM bets GROUP BY 1, 2
+        ), pooled AS (
+            SELECT strategy, sum(n) AS n, count(*) AS m, sum(c) AS c, sum(p) AS p, sum(v) AS v FROM moments GROUP BY 1
+        )
+        SELECT t.strategy, t.n, t.m, t.c, t.p, t.v, sum((x.p - t.p / t.c * x.c) ^ 2) AS seen
+        FROM pooled t JOIN moments x USING (strategy) GROUP BY 1, 2, 3, 4, 5, 6
     """).replace("%(season)s", str(int(ledger.season))))
-    return [evidence_from_stats(r["strategy"], int(r["n"]), float(r["mean"]), float(r["sd"]),
-                                float(r["contracts"]), float(r["pnl"]))
-            for r in rows if r["strategy"] in strategies]
+    return [evidence_from_sums(r["strategy"], int(r["n"]), int(r["m"]), float(r["c"]), float(r["p"]), float(r["seen"]),
+                               float(r["v"])) for r in rows if r["strategy"] in strategies]
