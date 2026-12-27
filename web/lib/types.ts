@@ -232,7 +232,9 @@ export type Evidence = {
   bets: number;
   contracts: number;
   edge: number;
-  sd: number;
+  /** closing moments the bets fell on, and how far luck alone could move `edge` (12-26; missing until the bot reports) */
+  moments?: number;
+  se?: number;
   pnl: number;
   pnl_1c: number;
   pnl_2c: number;

@@ -1,4 +1,8 @@
 """
+RETIRED 2026-12-26: off the website and out of decisions. All ten of its finished 30-day calls landed under its middle guess
+(it said ~5x, the office did ~2x), because its trade library stops on Nov 2 and the edge has shrunk since. Kept for its
+code; don't choose setups with it. Re-measure the edge on fresh trades instead (research/slump_2026_12/README.md).
+
 The prediction model (11-17): where an office's money is likely to be in the months ahead, and why it won't keep
 growing the way it did in its first weeks.
 

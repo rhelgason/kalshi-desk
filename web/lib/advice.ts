@@ -102,7 +102,7 @@ export function advise(e: Employee, ev: Evidence | undefined, r: Realism | undef
       }
       return { tone: "watch", headline: `Keep an eye on ${who}.`, why: `${upDown}, and it doesn't look like skill so far.` };
     case "too_early": {
-      const left = MIN_BETS - ev.bets;
+      const left = Math.max(1, MIN_BETS - (ev.moments ?? ev.bets));
       return { tone: "relax", headline: "Too early to tell.", why: `${ev.bets} bets in. Ask again in ${left} more${paceText(left, betsPerDay)}.` };
     }
     case "luck":

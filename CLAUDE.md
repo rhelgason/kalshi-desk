@@ -14,8 +14,7 @@ Tests: `python -m pytest -q` (all offline); the what-if math: `node web/lib/what
 ## The owner's #1 priority (2026-11-19, in their words: "make sure this is clear")
 
 **Always choose whatever gives the highest likelihood of the highest portfolio value in the long run**: employee levels,
-brakes, bet sizes, caps, hires, betting rules, anything. Decide with backtests and the prediction model (desk/forecast.py,
-many futures, the same futures for each setup), never with gut feel or a bad streak, and even if it looks bad short-term.
+brakes, bet sizes, caps, hires, betting rules, anything. Decide with backtests on fresh, unseen trades (the prediction model was retired 12-26, see below), never with gut feel or a bad streak, and even if it looks bad short-term.
 The owner would rather avoid brakes and per-employee tuning such as bet caps, but the long-run money decides: keep them
 only if the model and backtests show they make more.
 
@@ -346,4 +345,12 @@ settings, never in the repo. Schemas: `public` = Training, `real` = real money, 
 - A weather day can sit unsettled for days on Kalshi's side (NY Nov 13, 2026: "closed", no result, Kalshi's deadline
   Nov 20, while every other city and day paid next morning ~7 am PT). Not a bug: settle_check asks Kalshi about every
   held ticker each run, listed or not, and books it the moment a result appears; Riding Now shows them as "settling".
+- **12-26: the slump review** (research/slump_2026_12/README.md; read it before changing sizing or staff). The real book fell
+  $4,830 -> $2,094 ($2,327 put in). Causes: the edge shrank from ~1.6c to ~0.5c per $1 on windows nobody had tuned on, while
+  bets grew 9x, and Hazel lost $1,690. Changes: coin team bids **95c+** on real money (Training stays 92c+ to compare);
+  the skill rating (desk/paper/evidence.py) counts dollars and closing moments, not bets; **the prediction model is retired**
+  (10 of 10 thirty-day calls too high), so decide with fresh-trade replays, not desk/forecast.py. The tour makes no profit
+  promise any more. `deploy/smaller_bets_2026-12-26.py --apply` sets 2% bets, 8% a closing moment, everyone Associate,
+  Hazel benched; **check real.settings to see whether it has been run**. No volatility rule helped. Re-measure monthly;
+  stop real money if 95c+ falls under +0.3c per $1 over two months.
 - `seed-season` refuses a live book: the real book's history is Kalshi's.

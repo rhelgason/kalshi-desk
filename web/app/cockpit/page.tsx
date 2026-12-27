@@ -5,10 +5,9 @@ import ReturnsChart, { type ReturnLine } from "@/components/ReturnsChart";
 import { seasonGrowth } from "@/lib/growth";
 import { isAdmin } from "@/lib/admin";
 import { requireViewer } from "@/lib/book";
-import { getAnalysis, getBets, getForecast, getKillSwitch, getLive, getMoneyMoves, getPolicy, getRoster, getSeasonStart, home, withRoster, type Book } from "@/lib/db";
+import { getAnalysis, getBets, getKillSwitch, getLive, getMoneyMoves, getPolicy, getRoster, getSeasonStart, home, withRoster, type Book } from "@/lib/db";
 import NeedsAttention from "@/components/NeedsAttention";
 import InviteCard from "@/components/InviteCard";
-import ForecastCard from "@/components/ForecastCard";
 import SystemAlert from "@/components/SystemAlert";
 import { advise, betsPerDay, type Advice } from "@/lib/advice";
 import type { Employee } from "@/lib/types";
@@ -22,7 +21,6 @@ import DayStrip from "@/components/DayStrip";
 import { viewOffice } from "../account";
 import { currentUser, officeOf } from "@/lib/session";
 import { previewFresh } from "@/lib/fresh";
-import { sixMonths } from "@/lib/forecast";
 
 export const dynamic = "force-dynamic";
 
@@ -87,7 +85,7 @@ export default async function CockpitPage({ searchParams }: { searchParams: Prom
   // The manager previewing the new-user tour sees a friend's cockpit: percentages, no manager cards
   const fresh = await previewFresh(manager);
   const admin = manager && fresh == null;
-  const [offices, forecast] = await Promise.all([loadOffices(), getForecast("real").catch(() => null)]);
+  const offices = await loadOffices();
   // The manager's to-do list for their real-money office (moved here from the old Team page, 11-16)
   let todo: { e: Employee; advice: Advice }[] = [];
   if (admin) {
@@ -121,18 +119,7 @@ export default async function CockpitPage({ searchParams }: { searchParams: Prom
   const start = Math.min(...offices.map((o) => o.since));
   const stripDays = Math.min(Math.min(30, Math.max(7, rangeDays ?? 30)), calendarDays(start, "America/Vancouver", now));
 
-  // What it might do for the person looking (the new-user tour's selling point; the tour quotes it,
-  // components/Tour.tsx): the prediction model's 6-month middle guess (desk/forecast.py, lib/forecast.ts) for their
-  // office's money once it's open; before that, what Kalshi said when they connected (prefs.kalshi_balance), or $100.
   const mineBook = manager ? "real" : officeOf(user);
-  const saved = Number(user?.prefs?.kalshi_balance ?? 0) || 0;
-  const theirs = fresh != null ? fresh : offices.find((o) => o.book === mineBook)?.worth ?? saved;
-  const base = theirs >= 1 ? theirs : 100;
-  const own = fresh == null && mineBook ? (mineBook === "real" ? forecast : await getForecast(mineBook as Book).catch(() => null)) : null;
-  // Before the model's first run: the pace of every office so far (profit per dollar per day, no compounding)
-  const moneyDays = offices.reduce((s, o) => s + ((o.putIn + o.worth) / 2) * Math.max(0, (now - o.since) / 86_400_000), 0);
-  const pace = moneyDays > 0 ? profit / moneyDays : 0;
-  const later6 = sixMonths(base, own, forecast) ?? base * (1 + Math.max(0, pace) * 182);
 
   // What a newcomer asks: what did a dollar turn into, does it win most days, is it skill?
   const working = (
@@ -153,8 +140,6 @@ export default async function CockpitPage({ searchParams }: { searchParams: Prom
         </div>
       </div>
       {stripDays > 0 && <div className="working-days"><DayStrip bets={all} tz="America/Vancouver" n={stripDays} /></div>}
-      {/* The 6-month estimate, for the new-user tour to quote (not shown until the prediction model is built) */}
-      <span hidden className="working-estimate" data-base={Math.round(base)} data-later={Math.round(later6)} data-has={theirs >= 1 ? "1" : ""} />
     </Card>
   );
 
@@ -167,7 +152,6 @@ export default async function CockpitPage({ searchParams }: { searchParams: Prom
         <ReturnsChart lines={lines} from={from} now={now} checked={offices[0]?.updated} mine={mineBook} />
         <OfficeTable rows={rows} money={admin} now={now} period={RANGE_WORDS[range]} />
       </Card>
-      {admin && forecast?.fan?.length ? <ForecastCard f={forecast} /> : null}
       {admin ? <div className="grid two cockpit-under">{working}<NeedsAttention todo={todo} /></div> : working}
       {admin && <InviteCard />}
     </div>

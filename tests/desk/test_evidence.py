@@ -3,7 +3,7 @@
 import pytest
 
 from desk.paper.accuracy import Bet
-from desk.paper.evidence import MIN_BETS, evidence, evidence_from_stats
+from desk.paper.evidence import evidence, evidence_from_sums
 
 
 def bets(outcomes, price=0.5, fee=0.0, count=10, strategy="s"):
@@ -47,8 +47,10 @@ def test_reliable_loser():
 
 
 def test_bets_needed_estimate():
-    e = evidence_from_stats("s", n=MIN_BETS, mean=0.02, sd=0.4, contracts=300, pnl=6)
-    assert e.bets_needed == pytest.approx((1.645 * 0.4 / 0.02) ** 2, rel=0.01)
+    # +2c a contract, and luck alone could move that by 4c: (1.645 x 4 / 2)^2 = 10.8 times as many bets
+    e = evidence_from_sums("s", bets=100, moments=50, contracts=300, pnl=6, seen=0.0, fair=(0.04 * 300) ** 2)
+    assert e.se == pytest.approx(0.04)
+    assert e.bets_needed == pytest.approx(100 * (1.645 * 2) ** 2, rel=0.01)
 
 
 def test_ledger_evidence_report_matches_bets():
@@ -63,3 +65,29 @@ def test_ledger_evidence_report_matches_bets():
         led.record_settlement("s", t, 1.0 if i % 5 < 3 else 0.0, 0)
     (e,) = evidence_report(led, ["s"])
     assert e.bets == 40 and e.edge == pytest.approx(0.10)
+
+
+def bet(moment, outcome, count=10.0, price=0.96, strike=0):
+    return Bet("s", f"KXBTCD-{moment}-T{strike}", "yes", price, 0.0, count, None, outcome)
+
+
+def test_big_losses_outweigh_many_small_wins():
+    # 2026-12-26, Hourly Hazel: hundreds of small wins, a few big losses. Down overall, so never "skill"
+    small = [bet(f"A{i}", 1.0, count=5) for i in range(400)]
+    big = [bet(f"B{i}", 0.0 if i < 5 else 1.0, count=250) for i in range(60)]
+    e = evidence(small + big, "s")
+    assert e.pnl < 0 and e.confidence < 0.5
+
+
+def test_bets_closing_together_are_one_piece_of_evidence():
+    alone = [bet(f"M{i}", 0.0 if i % 40 == 0 else 1.0) for i in range(400)]
+    # the same bets and results, but ten strikes an hour that win and lose together
+    hours = [bet(f"M{i}", 0.0 if i % 40 == 0 else 1.0, strike=j) for i in range(40) for j in range(10)]
+    a, h = evidence(alone, "s"), evidence(hours, "s")
+    assert a.edge == pytest.approx(h.edge) and (a.moments, h.moments) == (400, 40)
+    assert h.se > 2.5 * a.se and h.confidence < a.confidence
+
+
+def test_no_losses_yet_is_not_certainty():
+    e = evidence([bet(f"M{i}", 1.0, price=0.975) for i in range(60)], "s")
+    assert 0.5 < e.confidence < 0.95 and e.verdict_key != "strong"

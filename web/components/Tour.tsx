@@ -39,18 +39,7 @@ const STEPS: Step[] = [
   { at: /^\/cockpit/, go: "/cockpit", target: ".cockpit-main", title: "Every office together",
     body: "Every office's return on one chart, as a %. Yours joins it once your staff start betting." },
   { at: /^\/cockpit/, go: "/cockpit", target: ".is-working", title: "Is it working?",
-    body: (el) => {
-      const d = (el?.querySelector(".working-estimate") as HTMLElement | null)?.dataset ?? {};
-      return (
-        <>
-          The honest answer: every office&apos;s bets added up, how often they win, and the odds it&apos;s skill rather
-          than luck. {d.has
-            ? <>With your {money(d.base)} deposited, our prediction model&apos;s careful guess puts you at about <strong>{money(d.later)}</strong> in 6 months.</>
-            : <>If you put $100 in today, our prediction model&apos;s careful guess puts you at about <strong>{money(d.later)}</strong> in 6 months.</>}{" "}
-          Careful means 3 in 4 of its imagined futures did better. It&apos;s a rough guess from our data so far, <strong>not a promise</strong>.
-        </>
-      );
-    } },
+    body: "The honest answer: every office\u2019s bets added up, how often they win, and the odds it\u2019s skill rather than luck. This is an experiment with real money: offices have lost money as well as made it, so only put in what you can afford to lose." },
   { at: /./, target: ".menu > summary", click: true, silent: true },
   { at: /./, back: 6, quick: true, target: '.menu-list a[href="/rules"]', click: true, silent: true },
   { at: /^\/rules/, go: "/rules", target: '[data-tour="pause"]', title: "Pausing",

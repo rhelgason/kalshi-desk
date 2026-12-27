@@ -52,7 +52,9 @@ strategies:
   # Only Sadie's rules trade real money (the coin specialists). Everyone else stays on Training.
   # Sadie retired 10-31: her season-7 bets went to the specialist for each coin and her starting money was split
   # evenly between them (in the database first, so nothing dropped from the books). Her settings still feed theirs.
-  heavy_maker: {enabled: false, odds_margin: 0.0, coins: []}   # coin check (10-27)
+  # 12-26: the coin team bids 95c+ on real money (was 92c+; Training keeps 92c, so the two can be compared). Every window
+  # since Nov 4: 92-95c bids -0.3c per $1 in both months, 95c+ about +1.0c in both (research/slump_2026_12/README.md)
+  heavy_maker: {enabled: false, odds_margin: 0.0, coins: [], min_price: 0.95}   # coin check (10-27)
   # The coin specialists bet the pool on Sadie's rules. Bitcoin Barnaby joined 11-01 after his trade-tape test
   # (research/fast_coco/README.md: +2.1c per $1, both halves): a mid-season hire with $0 of her own, like the rest.
   late_maker: {enabled: false}
