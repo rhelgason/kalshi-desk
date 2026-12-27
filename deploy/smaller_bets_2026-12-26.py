@@ -17,7 +17,8 @@ POOL = {"bet_pct": 0.02, "window_cap": 0.08}  # were 4% (VPs 8%) and 16%
 POLICY = {"promote_min_confidence": 0.99}  # good weeks don't predict the next one: nobody gets bigger bets for a streak
 ASSOCIATE = ["maker_btc", "maker_eth", "maker_xrp", "maker_bnb", "maker_near", "maker_zec", "maker_sol", "maker_doge",
              "maker_wti", "maker_natgas"]
-BENCH = {"hourly_btc": "no edge on real money: -$1,690 over 3,515 bets, and none left since mid-November (12-26 review)"}
+BENCH = {"hourly_btc": "edge too thin for the risk: about +0.5c per $1 on the trade record, -0.8c on her real bets, and one bad "
+                       "hour can cost 16% of the pool (12-26 review; she keeps practising on Training)"}
 FOREVER = "9999-12-31T00:00:00+00:00"
 
 led = Ledger(os.environ["DATABASE_URL"], "real", shared=True)
